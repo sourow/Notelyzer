@@ -1,0 +1,13 @@
+# Secrets & keys — never commit
+.env
+.env.production
+*.key
+*.pem
+ssh-key-*
+
+# Local-only working protocol (not published)
+SKILL.md
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
