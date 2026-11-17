@@ -11,3 +11,11 @@ SKILL.md
 # OS / editor noise
 Thumbs.db
 .DS_Store
+
+# Python / demo runtime
+__pycache__/
+*.pyc
+.venv/
+demo/backend/app/data/
+.superpowers/
+node_modules/
