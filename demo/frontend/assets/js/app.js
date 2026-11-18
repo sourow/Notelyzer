@@ -2,6 +2,7 @@
 
 import { upload } from "./api.js";
 import { viewer } from "./document-viewer.js";
+import { chat } from "./tutor-chat.js";
 
 const fileInput = document.getElementById("file-input");
 const uploadBtn = document.getElementById("upload-btn");
@@ -25,6 +26,7 @@ async function handleUpload(file) {
     docTitle.textContent = response.filename;
     tutorContext.textContent = `Active context: page 1 of ${response.page_count}`;
     await viewer.openDocument(response);
+    chat.setDocument(response); // reset chat history for the new document
   } catch (err) {
     // Server message for unsupported / encrypted / oversized uploads (plan Step 3).
     alert(`Upload failed: ${err.message}`);

@@ -138,10 +138,10 @@ def test_health_ok():
 **Interfaces:**
 - Consumes: Task 3 `POST /api/tutor/ask` SSE, Task 4 `viewer.currentPage`. Produces: `chat.ask(question, selection)` — POST, read the stream via `fetch` + `ReadableStream` reader, parse `data: {json}\n\n` frames, append delta text live into the current bubble — rendering **only** `delta.content` and ignoring any other delta fields (e.g. `reasoning_content`) so reasoning tokens never print; on `done` finalize; on `error` show retry button (Task 6 wires retry). KaTeX auto-render pass after finalize (delimiters `$$...$$`, `$...$`, ignore-in-option for `$` inside code). History display = whatever backend echoes next turn (client keeps last 6 turns in its own list for context display only).
 
-- [ ] **Step 1:** Implement chat panel: message list, input box, send on Enter/button; question bubble includes `Page {n}` chip; selection chip when present.
-- [ ] **Step 2:** Implement SSE reader + streaming render + KaTeX finalize.
+- [x] **Step 1:** Implement chat panel: message list, input box, send on Enter/button; question bubble includes `Page {n}` chip; selection chip when present.
+- [x] **Step 2:** Implement SSE reader + streaming render + KaTeX finalize.
 - [ ] **Step 3: Verify manually with real key** — upload digital PDF, ask "what is this page about?" → streamed answer < 2s first token; follow-up "explain step 2" uses history; math page renders LaTeX; check `GET /api/usage` shows accumulated tokens/cost.
-- [ ] **Step 4: Commit** — `git commit -m "demo: streaming chat with KaTeX and page-anchored context"`
+- [x] **Step 4: Commit** — `git commit -m "demo: streaming chat with KaTeX and page-anchored context"`
 
 ### Task 6: Selection context + fallback UX
 

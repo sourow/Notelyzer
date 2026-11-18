@@ -6,6 +6,33 @@ Model IDs and the API key live only in the environment / .env file, never in
 code.
 """
 import os
+from pathlib import Path
+
+
+def load_env_file(path: str | Path) -> None:
+    """Minimal .env loader (stdlib only).
+
+    uvicorn does not read ``.env`` itself and the demo has no dotenv
+    dependency, so Settings loads ``backend/.env`` at import. KEY=VALUE and
+    ``#`` comment lines; values may be single/double quoted. Existing
+    environment variables always win over the file.
+    """
+    env_path = Path(path)
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_BACKEND_ROOT = Path(__file__).resolve().parent
+load_env_file(_BACKEND_ROOT / ".env")
 
 
 def _env(name: str, default: str) -> str:
