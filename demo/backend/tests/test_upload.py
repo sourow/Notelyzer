@@ -33,6 +33,19 @@ def _png_bytes() -> bytes:
     return b"\x89PNG\r\n\x1a\n" + b"junk-junk-junk"
 
 
+def test_upload_png_returns_image_doc_type():
+    client = TestClient(app)
+    r = client.post(
+        "/api/documents/upload",
+        files={"file": ("image.png", _png_bytes(), "image/png")},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["doc_type"] == "image"
+    assert body["page_count"] == 1
+    assert body["pages"][0] == {"page": 1, "text": "", "has_text": False}
+
+
 def test_upload_pdf_ok():
     client = TestClient(app)
     r = client.post(

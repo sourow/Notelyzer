@@ -7,6 +7,7 @@ file and a ``pages.json`` sidecar.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -59,11 +60,11 @@ def content_type_for(kind: str) -> str:
     return _CONTENT_TYPE[kind]
 
 
-def extract_pdf_pages(data: bytes):
-    """Return ``(page_count, pages)`` for a PDF, raising ``DocumentError`` when
-    encrypted or corrupt."""
+def extract_pdf_pages(path: str | Path):
+    """Return ``(page_count, pages)`` for the PDF at ``path``, raising
+    ``DocumentError`` when encrypted or corrupt."""
     try:
-        doc = pymupdf.open(stream=data, filetype="pdf")
+        doc = pymupdf.open(str(path))
     except Exception as exc:  # corrupt / unreadable PDF
         raise DocumentError(f"corrupt PDF: {exc}") from exc
     try:
@@ -92,14 +93,17 @@ def store_upload(data: bytes, filename: str, kind: str) -> dict:
     source_path.write_bytes(data)
 
     if kind == "pdf":
-        page_count, pages = extract_pdf_pages(data)
+        page_count, pages = extract_pdf_pages(source_path)
     else:
         page_count = 1
         pages = [{"page": 1, "text": "", "has_text": False}]
 
+    # Public-facing doc_type collapses image kinds to "image"; kind is kept
+    # for storage/file naming and content-type negotiation.
+    doc_type = "pdf" if kind == "pdf" else "image"
     payload = {
         "filename": filename,
-        "doc_type": kind,
+        "doc_type": doc_type,
         "page_count": page_count,
         "pages": pages,
     }
@@ -112,6 +116,8 @@ def store_upload(data: bytes, filename: str, kind: str) -> dict:
 
 def resolve_source(document_id: str):
     """Return ``(source_path, content_type)`` for a stored upload, or None."""
+    if not re.fullmatch(r"[0-9a-f]{12}", document_id):
+        return None
     folder = UPLOADS_ROOT / document_id
     if not folder.is_dir():
         return None
