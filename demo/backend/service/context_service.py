@@ -31,7 +31,7 @@ def build_context(
     """
     page_count = len(pages)
     p = _clamp(page, page_count)
-    window = pages[p - 1 : p]
+    window = pages[max(0, p - 2) : min(len(pages), p + 1)]
 
     filename = pages[0].get("filename", "document") if pages else "document"
     blocks = [f"Document: {filename} - Page {p} of {page_count}"]

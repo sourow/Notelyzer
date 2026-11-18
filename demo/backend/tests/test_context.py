@@ -30,6 +30,23 @@ def test_clamp_lower_edge():
     assert "[Page 0]" not in user
 
 
+def test_window_includes_adjacent_pages():
+    # Spec §8.1: current page plus one page before and after.
+    msgs = build_context(_pages(3), page=2, selection="", question="q", history=[])
+    user = msgs[-1]["content"]
+    assert "[Page 1]" in user
+    assert "[Page 2]" in user
+    assert "[Page 3]" in user
+
+
+def test_window_clamped_to_document_edges():
+    msgs = build_context(_pages(3), page=1, selection="", question="q", history=[])
+    user = msgs[-1]["content"]
+    assert "[Page 1]" in user
+    assert "[Page 2]" in user
+    assert "[Page 3]" not in user
+
+
 def test_clamp_upper_edge():
     msgs = build_context(_pages(3), page=99, selection="", question="q", history=[])
     user = msgs[-1]["content"]
@@ -73,3 +90,14 @@ def test_history_trimmed_to_six_turns():
     assert msgs[1]["content"] == "old user 2"
     assert msgs[-2]["content"] == "old user 13"
     assert msgs[-1]["content"].endswith("Question: new q")
+
+
+def test_page_window_includes_neighbors():
+    # middle page: window = current page +/- 1, clamped
+    msgs = build_context(_pages(5), page=3, selection="", question="q", history=[])
+    user = msgs[-1]["content"]
+    assert "[Page 2]" in user
+    assert "[Page 3]" in user
+    assert "[Page 4]" in user
+    assert "[Page 1]" not in user
+    assert "[Page 5]" not in user

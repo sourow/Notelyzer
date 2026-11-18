@@ -44,6 +44,8 @@ def stream_completion(messages: list[dict], model: str) -> Iterator[dict]:
         if getattr(chunk, "usage", None) is not None:
             input_tokens = chunk.usage.prompt_tokens
             output_tokens = chunk.usage.completion_tokens
+        if not chunk.choices:
+            continue
         delta = chunk.choices[0].delta
         text = getattr(delta, "content", None) or ""
         if text:
@@ -54,15 +56,22 @@ def stream_completion(messages: list[dict], model: str) -> Iterator[dict]:
 def stream_with_fallback(messages: list[dict]) -> Iterator[dict]:
     """Try FAST_MODEL; on provider error retry once with FAST_MODEL_FALLBACK.
 
-    Same event shapes as stream_completion. Raises if both attempts fail.
+    Same event shapes as stream_completion. Each attempt is buffered; if an
+    attempt fails mid-stream its partial deltas are discarded so only the
+    successful attempt's text is emitted (no duplicated prefix, clean history).
+    Raises if both attempts fail.
     """
     last_error: Exception | None = None
     for model in (settings.FAST_MODEL, settings.FAST_MODEL_FALLBACK):
+        buffer: list[dict] = []
         try:
-            yield from stream_completion(messages, model)
+            for event in stream_completion(messages, model):
+                buffer.append(event)
+            yield from buffer
             return
-        except Exception as exc:  # provider error -> try fallback
+        except openai.APIError as exc:  # provider error -> try fallback
             last_error = exc
+            buffer.clear()
     if last_error is not None:
         raise last_error
     raise RuntimeError("stream_with_fallback: no models configured")

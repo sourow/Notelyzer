@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import httpx
+import openai
 from fastapi.testclient import TestClient
 
 import app
@@ -151,7 +153,7 @@ def test_fallback_model_succeeds(monkeypatch):
     def fake_completion(messages, model):
         calls.append(model)
         if model == settings.FAST_MODEL:
-            raise RuntimeError("primary provider down")
+            raise _api_error("primary provider down")
         yield {"type": "delta", "text": "fallback answer"}
         yield {"type": "done", "usage": {"input": 3, "output": 2}}
 
@@ -163,3 +165,100 @@ def test_fallback_model_succeeds(monkeypatch):
         {"type": "delta", "text": "fallback answer"},
         {"type": "done", "usage": {"input": 3, "output": 2}},
     ]
+
+
+def _api_error(msg: str) -> openai.APIError:
+    return openai.APIError(
+        msg,
+        request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions"),
+        body=None,
+    )
+
+
+def test_stream_completion_usage_chunk_empty_choices(monkeypatch):
+    """Final chunk with choices == [] (carries usage) must stream cleanly to done."""
+    class _Delta:
+        def __init__(self, content: str):
+            self.content = content
+
+    class _Choice:
+        def __init__(self, delta):
+            self.delta = delta
+
+    class _Usage:
+        def __init__(self, prompt: int, completion: int):
+            self.prompt_tokens = prompt
+            self.completion_tokens = completion
+
+    class _Chunk:
+        def __init__(self, choices, usage=None):
+            self.choices = choices
+            self.usage = usage
+
+    chunks = [
+        _Chunk([_Choice(_Delta("Hello "))]),
+        _Chunk([], usage=_Usage(10, 5)),  # usage chunk, empty choices -> no IndexError
+    ]
+
+    class _Completions:
+        def create(self, model, messages, stream, extra_body):
+            return iter(chunks)
+
+    class _Chat:
+        def __init__(self):
+            self.completions = _Completions()
+
+    class _Client:
+        def __init__(self):
+            self.chat = _Chat()
+
+    monkeypatch.setattr(ai_service, "_get_client", lambda: _Client())
+
+    events = list(ai_service.stream_completion(
+        [{"role": "user", "content": "q"}], "model"))
+    assert events == [
+        {"type": "delta", "text": "Hello "},
+        {"type": "done", "usage": {"input": 10, "output": 5}},
+    ]
+
+
+def test_primary_midstream_failure_no_duplication(monkeypatch, tmp_path):
+    """Primary dies mid-stream: no duplicated prefix, history = fallback answer only."""
+    doc_id = _make_doc(
+        monkeypatch,
+        tmp_path,
+        "000000000002",
+        [{"page": 1, "text": "Hello world", "has_text": True}],
+    )
+    monkeypatch.setattr(settings, "FAST_MODEL", "fast-model")
+    monkeypatch.setattr(settings, "FAST_MODEL_FALLBACK", "fallback-model")
+
+    def fake_completion(messages, model):
+        if model == settings.FAST_MODEL:
+            yield {"type": "delta", "text": "partial "}
+            yield {"type": "delta", "text": "prefix "}
+            raise _api_error("primary died mid-stream")
+        yield {"type": "delta", "text": "full answer"}
+        yield {"type": "done", "usage": {"input": 3, "output": 2}}
+
+    monkeypatch.setattr(ai_service, "stream_completion", fake_completion)
+
+    client = TestClient(app.app)
+    r = client.post(
+        "/api/tutor/ask",
+        json={"document_id": doc_id, "page": 1, "question": "q"},
+    )
+    assert r.status_code == 200, r.text
+    evs = _sse_events(r.text)
+    texts = [e["text"] for e in evs if e["type"] == "delta"]
+    assert texts == ["full answer"], texts
+    assert any(e["type"] == "done" for e in evs)
+
+    from controller import tutor_controller as _tc
+
+    stored = "".join(
+        m["content"]
+        for m in _tc._HISTORY.get(doc_id, [])
+        if m["role"] == "assistant"
+    )
+    assert stored == "full answer", stored
