@@ -1,0 +1,165 @@
+"""Tests for POST /api/tutor/ask streaming (Task 3)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+import app
+from service import ai_service
+from service import document_service
+from config import settings
+
+
+def _sse_events(body: str) -> list[dict]:
+    events = []
+    for line in body.splitlines():
+        if line.startswith("data: "):
+            events.append(json.loads(line[len("data: ") :]))
+    return events
+
+
+def _make_doc(monkeypatch, tmp_path: Path, doc_id: str, pages: list[dict]) -> str:
+    """Craft pages.json into a temp upload dir and monkeypatch UPLOADS_ROOT."""
+    root = tmp_path / "uploads"
+    folder = root / doc_id
+    folder.mkdir(parents=True)
+    payload = {
+        "filename": f"{doc_id}.pdf",
+        "doc_type": "pdf",
+        "page_count": len(pages),
+        "pages": pages,
+    }
+    (folder / "pages.json").write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setattr(document_service, "UPLOADS_ROOT", root)
+    return doc_id
+
+
+def _monkeypatch_fallback(monkeypatch, events):
+    def fake_stream(messages):
+        for ev in events:
+            yield ev
+
+    monkeypatch.setattr(ai_service, "stream_with_fallback", fake_stream)
+
+
+def test_ask_stream_returns_sse_deltas_and_done(monkeypatch, tmp_path):
+    doc_id = _make_doc(
+        monkeypatch,
+        tmp_path,
+        "000000000000",
+        [{"page": 1, "text": "Hello world", "has_text": True}],
+    )
+    events = [
+        {"type": "delta", "text": "Hello "},
+        {"type": "delta", "text": "world"},
+        {"type": "done", "usage": {"input": 10, "output": 5}},
+    ]
+    _monkeypatch_fallback(monkeypatch, events)
+
+    client = TestClient(app.app)
+    r = client.post(
+        "/api/tutor/ask",
+        json={"document_id": doc_id, "page": 1, "question": "q"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"].startswith("text/event-stream")
+    evs = _sse_events(r.text)
+    types = [e["type"] for e in evs]
+    assert types == ["delta", "delta", "done"]
+    assert evs[0]["text"] == "Hello "
+    assert evs[1]["text"] == "world"
+    assert evs[2]["usage"] == {"input": 10, "output": 5}
+
+
+def test_unknown_document_id_returns_404(monkeypatch, tmp_path):
+    _make_doc(
+        monkeypatch,
+        tmp_path,
+        "000000000000",
+        [{"page": 1, "text": "x", "has_text": True}],
+    )
+    _monkeypatch_fallback(monkeypatch, [])
+    client = TestClient(app.app)
+    r = client.post(
+        "/api/tutor/ask",
+        json={"document_id": "not-a-valid-id", "page": 1, "question": "q"},
+    )
+    assert r.status_code == 404, r.text
+
+
+def test_no_text_page_streams_with_hint(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_stream(messages):
+        captured["messages"] = messages
+        yield {"type": "delta", "text": "ans"}
+        yield {"type": "done", "usage": {"input": 1, "output": 1}}
+
+    monkeypatch.setattr(ai_service, "stream_with_fallback", fake_stream)
+
+    doc_id = _make_doc(
+        monkeypatch,
+        tmp_path,
+        "abcdef012345",
+        [{"page": 1, "text": "", "has_text": False}],
+    )
+
+    client = TestClient(app.app)
+    r = client.post(
+        "/api/tutor/ask",
+        json={"document_id": doc_id, "page": 1, "question": "q"},
+    )
+    assert r.status_code == 200, r.text
+    evs = _sse_events(r.text)
+    assert any(e["type"] == "done" for e in evs)
+    user_msg = next(m for m in captured["messages"] if m["role"] == "user")
+    hint = "(no extractable text on this page - it may be scanned)"
+    assert hint in user_msg["content"]
+
+
+def test_provider_failure_emits_error_event(monkeypatch, tmp_path):
+    _make_doc(
+        monkeypatch,
+        tmp_path,
+        "000000000000",
+        [{"page": 1, "text": "x", "has_text": True}],
+    )
+
+    def fake_stream(messages):
+        raise RuntimeError("provider down")
+
+    monkeypatch.setattr(ai_service, "stream_with_fallback", fake_stream)
+
+    client = TestClient(app.app)
+    r = client.post(
+        "/api/tutor/ask",
+        json={"document_id": "000000000000", "page": 1, "question": "q"},
+    )
+    assert r.status_code == 200, r.text
+    evs = _sse_events(r.text)
+    assert any(e["type"] == "error" for e in evs)
+
+
+def test_fallback_model_succeeds(monkeypatch):
+    """Pin the retry: real stream_with_fallback retries on FAST_MODEL_FALLBACK."""
+    monkeypatch.setattr(settings, "FAST_MODEL", "fast-model")
+    monkeypatch.setattr(settings, "FAST_MODEL_FALLBACK", "fallback-model")
+    calls: list[str] = []
+
+    def fake_completion(messages, model):
+        calls.append(model)
+        if model == settings.FAST_MODEL:
+            raise RuntimeError("primary provider down")
+        yield {"type": "delta", "text": "fallback answer"}
+        yield {"type": "done", "usage": {"input": 3, "output": 2}}
+
+    monkeypatch.setattr(ai_service, "stream_completion", fake_completion)
+
+    events = list(ai_service.stream_with_fallback([{"role": "user", "content": "q"}]))
+    assert calls == ["fast-model", "fallback-model"]
+    assert events == [
+        {"type": "delta", "text": "fallback answer"},
+        {"type": "done", "usage": {"input": 3, "output": 2}},
+    ]

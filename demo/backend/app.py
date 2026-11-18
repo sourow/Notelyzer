@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from controller.documents_controller import router as documents_router
+from controller.tutor_controller import router as tutor_router
 
 app = FastAPI(title="Notelyzer")
 
@@ -14,6 +15,7 @@ app.add_middleware(
 )
 
 app.include_router(documents_router)
+app.include_router(tutor_router)
 
 
 @app.get("/api/health")
