@@ -124,10 +124,10 @@ def test_health_ok():
 **Interfaces:**
 - Consumes: Task 2 endpoints. Produces: `api.upload(file) -> upload response`, `api.fileUrl(document_id)`, `viewer.openDocument(uploadResponse)` — renders PDF via PDF.js (`getDocument(url)` + `page.render` at fit-width **plus the PDF.js text layer**: a `TextLayer` div positioned over the canvas, styled by the vendored `pdf_viewer.css`, so PDF text is mouse-selectable for Task 6; set `GlobalWorkerOptions.workerSrc` to the vendored worker path **before any render**), page nav `<`/`>` buttons calling `viewer.setPage(n)`; image docs drawn to a canvas with `drawImage` and no text layer; exposes `viewer.currentPage` and `viewer.pageContainerEl` (wrapper holding canvas + text layer).
 
-- [ ] **Step 1:** Download PDF.js dist files into `vendor/pdfjs/` (pin one version, e.g. pdfjs-dist 4.x legacy build).
-- [ ] **Step 2:** Implement layout per Spec §4 (toolbar top, viewport left, tutor panel right — static markup + CSS only, no chat logic yet), `api.js` fetch wrapper, `document-viewer.js` (workerSrc set before any render; canvas + text layer per page).
+- [x] **Step 1:** Download PDF.js dist files into `vendor/pdfjs/` (pin one version, e.g. pdfjs-dist 4.x legacy build).
+- [x] **Step 2:** Implement layout per Spec §4 (toolbar top, viewport left, tutor panel right — static markup + CSS only, no chat logic yet), `api.js` fetch wrapper, `document-viewer.js` (workerSrc set before any render; canvas + text layer per page).
 - [ ] **Step 3: Verify manually** — `uvicorn app.main:app --reload --app-dir demo/backend`, open `http://127.0.0.1:8000/` (StaticFiles serves the frontend, same origin): upload a PDF → page renders **and text is mouse-drag selectable** (text layer works); upload a PNG → drawn; page nav works; unsupported file → alert with server message.
-- [ ] **Step 4: Commit** — `git commit -m "demo: frontend shell with upload and PDF/image rendering"`
+- [x] **Step 4: Commit** — `git commit -m "demo: frontend shell with upload and PDF/image rendering"`
 
 ### Task 5: Chat panel — streaming answers + KaTeX + history
 
