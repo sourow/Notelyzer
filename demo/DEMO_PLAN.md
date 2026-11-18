@@ -59,7 +59,7 @@
 **Interfaces:**
 - Produces: `config.Settings` (pydantic-settings or plain os.environ read) with fields `OPENROUTER_API_KEY: str`, `OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"`, `FAST_MODEL`, `FAST_MODEL_FALLBACK`, `HISTORY_TURNS = 6`, `MAX_UPLOAD_MB = 50`, `PRICE_IN_PER_M = 0.50`, `PRICE_OUT_PER_M = 3.00` (Spec §3.2 fast-tier prices; env-overridable). `app.main.app` with CORS open for dev and `GET /api/health -> {"status": "ok"}`.
 
-- [ ] **Step 1: Write the failing test** — `test_health.py`:
+- [x] **Step 1: Write the failing test** — `test_health.py`:
 
 ```python
 from fastapi.testclient import TestClient
@@ -71,11 +71,11 @@ def test_health_ok():
     assert r.status_code == 200 and r.json() == {"status": "ok"}
 ```
 
-- [ ] **Step 2: Run** `pytest tests/test_health.py -v` — expect FAIL (module missing).
-- [ ] **Step 3: Implement** `config.py` (Settings read from env; error at startup only if key missing when ask is called — demo tolerates missing key for health) and `main.py` (FastAPI app, `CORSMiddleware` allow-all for dev, include routers in later tasks, health route).
-- [ ] **Step 4:** `pip install -r requirements.txt` (fastapi, uvicorn, pymupdf, pillow, python-multipart, openai, pytest, httpx). Run test — expect PASS.
-- [ ] **Step 5:** Create `.env.example` with the keys above and empty values; create real `demo/backend/.env` locally (owner pastes the OpenRouter key into the file — never into chat, SKILL.md §5.2).
-- [ ] **Step 6: Commit** — `git add demo/backend && git commit -m "demo: backend skeleton with config and health endpoint"`
+- [x] **Step 2: Run** `pytest tests/test_health.py -v` — expect FAIL (module missing).
+- [x] **Step 3: Implement** `config.py` (Settings read from env; error at startup only if key missing when ask is called — demo tolerates missing key for health) and `main.py` (FastAPI app, `CORSMiddleware` allow-all for dev, include routers in later tasks, health route).
+- [x] **Step 4:** `pip install -r requirements.txt` (fastapi, uvicorn, pymupdf, pillow, python-multipart, openai, pytest, httpx). Run test — expect PASS.
+- [x] **Step 5:** Create `.env.example` with the keys above and empty values; create real `demo/backend/.env` locally (owner pastes the OpenRouter key into the file — never into chat, SKILL.md §5.2).
+- [x] **Step 6: Commit** — `git add demo/backend && git commit -m "demo: backend skeleton with config and health endpoint"`
 
 ### Task 2: Upload, type detection, page extraction
 
@@ -86,12 +86,12 @@ def test_health_ok():
 **Interfaces:**
 - Produces: `POST /api/documents/upload` (multipart `file`) → `200 {"document_id": str, "doc_type": "pdf"|"image", "page_count": int, "pages": [{"page": int, "text": str, "has_text": bool}]}`; errors: `415` unsupported, `400` encrypted/corrupt PDF, `413` over 50 MB. `GET /api/documents/{document_id}/file` → original/normalized file with correct `Content-Type`. `document_service.detect_type(head: bytes) -> str|None` (magic bytes: `%PDF`, JPEG `FF D8 FF`, PNG `89 50 4E 47`, WebP `RIFF…WEBP`), `document_service.extract_pdf_pages(path) -> (page_count, pages)` via PyMuPDF. Storage: `app/data/uploads/demo/{document_id}/source.<ext>` + `pages.json`.
 
-- [ ] **Step 1: Write the failing tests** — fixtures: generate a 2-page text PDF inline with `fitz` in a pytest fixture; an encrypted PDF via `doc.save(path, encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="x")`; a fake PNG (write magic bytes + junk). Tests: `test_upload_pdf_ok` (200, page_count==2, page 1 has text), `test_encrypted_pdf_rejected` (400), `test_unsupported_type_rejected` (415, message lists accepted types), `test_unicode_filename_ok` (Bangla-named file uploads, response JSON decodes cleanly), `test_file_served` (GET file → 200, content-type matches), `test_oversize_rejected` (413 over 50 MB).
+- [x] **Step 1: Write the failing tests** — fixtures: generate a 2-page text PDF inline with `fitz` in a pytest fixture; an encrypted PDF via `doc.save(path, encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="x")`; a fake PNG (write magic bytes + junk). Tests: `test_upload_pdf_ok` (200, page_count==2, page 1 has text), `test_encrypted_pdf_rejected` (400), `test_unsupported_type_rejected` (415, message lists accepted types), `test_unicode_filename_ok` (Bangla-named file uploads, response JSON decodes cleanly), `test_file_served` (GET file → 200, content-type matches), `test_oversize_rejected` (413 over 50 MB).
 
-- [ ] **Step 2: Run** — expect FAIL.
-- [ ] **Step 3: Implement** `document_service` (detect → save → extract) and `documents.py` routes. Reject encrypted PDFs by checking `fitz.Document.needs_pass` (Spec §8.4). Overwrite rejection: none needed (random `document_id = uuid4().hex[:12]`).
-- [ ] **Step 4: Run** — expect PASS.
-- [ ] **Step 5: Commit** — `git commit -m "demo: upload with first-bytes detection and page text extraction"`
+- [x] **Step 2: Run** — expect FAIL.
+- [x] **Step 3: Implement** `document_service` (detect → save → extract) and `documents.py` routes. Reject encrypted PDFs by checking `fitz.Document.needs_pass` (Spec §8.4). Overwrite rejection: none needed (random `document_id = uuid4().hex[:12]`).
+- [x] **Step 4: Run** — expect PASS.
+- [x] **Step 5: Commit** — `git commit -m "demo: upload with first-bytes detection and page text extraction"`
 
 ### Task 3: Context assembly, streaming ask, usage logger
 
@@ -108,11 +108,11 @@ def test_health_ok():
   - In-memory `HISTORY: dict[str, list[dict]]` per document (append turn after done; trim to `HISTORY_TURNS=6`, D3).
   - `usage_logger.append(usage: dict)` → jsonl row `{ts, model, input_tokens, output_tokens, cost_usd}` (cost = in/1M·`PRICE_IN_PER_M` + out/1M·`PRICE_OUT_PER_M`; `None` tokens → cost `None`). `GET /api/usage` → `{"requests": n, "total_input_tokens": int, "total_output_tokens": int, "estimated_cost_usd": float|None}`.
 
-- [ ] **Step 1: Write the failing tests.** `test_context.py`: window clamps at page 1 and page_count edges; selection included only when non-empty; no-text page emits the hint; history trimmed to 6. `test_ask_stream.py`: monkeypatch `ai_service.stream_with_fallback` with a fake yielding two deltas + done → response is SSE, body contains both `data: {"type": "delta"` lines in order and a final done; `test_no_text_page_streams_with_hint` (page text empty → stream still 200 and user message contains the hint); `test_fallback_model_succeeds` — monkeypatch `ai_service.stream_completion` with a fake that raises when `model == FAST_MODEL` and yields deltas when `model == FAST_MODEL_FALLBACK`, then call the real `stream_with_fallback` → stream completes (pins the retry that saves a live demo); `test_provider_failure_emits_error_event` (patch `ai_service.stream_with_fallback` to raise → SSE contains `{"type": "error"`). `test_usage.py`: two done events with usage → `/api/usage` sums correctly; `None` usage → cost `None`.
-- [ ] **Step 2: Run** — expect FAIL.
-- [ ] **Step 3: Implement** the three services + routes. `ai_service` builds one `openai.OpenAI(base_url=OPENROUTER_BASE_URL, api_key=...)` client lazily; retry lives in `stream_with_fallback` (primary → `FAST_MODEL_FALLBACK` → raise); `tutor.py` consumes `stream_with_fallback` only. (Load `pages.json` from `app/data/uploads/demo/{document_id}/` inside the ask route.)
-- [ ] **Step 4: Run** all three test files — expect PASS.
-- [ ] **Step 5: Commit** — `git commit -m "demo: page-anchored streaming ask with usage/cost logging"`
+- [x] **Step 1: Write the failing tests.** `test_context.py`: window clamps at page 1 and page_count edges; selection included only when non-empty; no-text page emits the hint; history trimmed to 6. `test_ask_stream.py`: monkeypatch `ai_service.stream_with_fallback` with a fake yielding two deltas + done → response is SSE, body contains both `data: {"type": "delta"` lines in order and a final done; `test_no_text_page_streams_with_hint` (page text empty → stream still 200 and user message contains the hint); `test_fallback_model_succeeds` — monkeypatch `ai_service.stream_completion` with a fake that raises when `model == FAST_MODEL` and yields deltas when `model == FAST_MODEL_FALLBACK`, then call the real `stream_with_fallback` → stream completes (pins the retry that saves a live demo); `test_provider_failure_emits_error_event` (patch `ai_service.stream_with_fallback` to raise → SSE contains `{"type": "error"`). `test_usage.py`: two done events with usage → `/api/usage` sums correctly; `None` usage → cost `None`.
+- [x] **Step 2: Run** — expect FAIL.
+- [x] **Step 3: Implement** the three services + routes. `ai_service` builds one `openai.OpenAI(base_url=OPENROUTER_BASE_URL, api_key=...)` client lazily; retry lives in `stream_with_fallback` (primary → `FAST_MODEL_FALLBACK` → raise); `tutor.py` consumes `stream_with_fallback` only. (Load `pages.json` from `app/data/uploads/demo/{document_id}/` inside the ask route.)
+- [x] **Step 4: Run** all three test files — expect PASS.
+- [x] **Step 5: Commit** — `git commit -m "demo: page-anchored streaming ask with usage/cost logging"`
 
 ### Task 4: Frontend shell — upload + page rendering
 
