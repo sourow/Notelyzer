@@ -6,6 +6,7 @@ from pathlib import Path
 
 import httpx
 import openai
+import pytest
 from fastapi.testclient import TestClient
 
 import app
@@ -223,7 +224,8 @@ def test_stream_completion_usage_chunk_empty_choices(monkeypatch):
 
 
 def test_primary_midstream_failure_no_duplication(monkeypatch, tmp_path):
-    """Primary dies mid-stream: no duplicated prefix, history = fallback answer only."""
+    """Primary dies mid-stream: client keeps exactly the 2 deltas, then the
+    SSE error event; NO fallback attempt; no history entry for this ask."""
     doc_id = _make_doc(
         monkeypatch,
         tmp_path,
@@ -233,13 +235,15 @@ def test_primary_midstream_failure_no_duplication(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "FAST_MODEL", "fast-model")
     monkeypatch.setattr(settings, "FAST_MODEL_FALLBACK", "fallback-model")
 
+    calls: list[str] = []
+
     def fake_completion(messages, model):
+        calls.append(model)
         if model == settings.FAST_MODEL:
             yield {"type": "delta", "text": "partial "}
             yield {"type": "delta", "text": "prefix "}
             raise _api_error("primary died mid-stream")
-        yield {"type": "delta", "text": "full answer"}
-        yield {"type": "done", "usage": {"input": 3, "output": 2}}
+        pytest.fail("fallback must not be attempted after mid-stream failure")
 
     monkeypatch.setattr(ai_service, "stream_completion", fake_completion)
 
@@ -250,15 +254,40 @@ def test_primary_midstream_failure_no_duplication(monkeypatch, tmp_path):
     )
     assert r.status_code == 200, r.text
     evs = _sse_events(r.text)
-    texts = [e["text"] for e in evs if e["type"] == "delta"]
-    assert texts == ["full answer"], texts
-    assert any(e["type"] == "done" for e in evs)
+    assert [e["type"] for e in evs] == ["delta", "delta", "error"]
+    assert [e["text"] for e in evs if e["type"] == "delta"] == [
+        "partial ",
+        "prefix ",
+    ]
+    assert calls == ["fast-model"], calls  # no fallback attempt
 
     from controller import tutor_controller as _tc
 
-    stored = "".join(
-        m["content"]
-        for m in _tc._HISTORY.get(doc_id, [])
-        if m["role"] == "assistant"
-    )
-    assert stored == "full answer", stored
+    assert doc_id not in _tc._HISTORY, _tc._HISTORY.get(doc_id)  # no history entry
+
+
+def test_stream_with_fallback_yields_first_delta_live(monkeypatch):
+    """stream_with_fallback yields its first delta before the underlying
+    stream_completion generator is exhausted (live streaming, not buffered)."""
+    monkeypatch.setattr(settings, "FAST_MODEL", "fast-model")
+    monkeypatch.setattr(settings, "FAST_MODEL_FALLBACK", "fallback-model")
+
+    source_exhausted = False
+
+    def fake_completion(messages, model):
+        nonlocal source_exhausted
+        try:
+            yield {"type": "delta", "text": "delta-one"}
+            yield {"type": "done", "usage": {"input": 1, "output": 0}}
+        finally:
+            source_exhausted = True
+
+    monkeypatch.setattr(ai_service, "stream_completion", fake_completion)
+
+    gen = ai_service.stream_with_fallback([{"role": "user", "content": "q"}])
+    first = next(gen)
+    assert first == {"type": "delta", "text": "delta-one"}
+    assert not source_exhausted  # first delta pulled before source completion
+    rest = list(gen)
+    assert rest == [{"type": "done", "usage": {"input": 1, "output": 0}}]
+    assert source_exhausted

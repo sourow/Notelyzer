@@ -56,22 +56,27 @@ def stream_completion(messages: list[dict], model: str) -> Iterator[dict]:
 def stream_with_fallback(messages: list[dict]) -> Iterator[dict]:
     """Try FAST_MODEL; on provider error retry once with FAST_MODEL_FALLBACK.
 
-    Same event shapes as stream_completion. Each attempt is buffered; if an
-    attempt fails mid-stream its partial deltas are discarded so only the
-    successful attempt's text is emitted (no duplicated prefix, clean history).
-    Raises if both attempts fail.
+    Deltas are yielded LIVE as they arrive (no buffering). The fallback is
+    used ONLY if the primary raises openai.APIError before its first delta was
+    yielded — a clean handoff with no duplicated prefix. If the primary fails
+    after one or more deltas were yielded, the error propagates unchanged
+    (the controller turns it into the SSE error event; the client keeps the
+    partial text). Non-APIError errors always propagate. Raises if every
+    attempted model fails.
     """
-    last_error: Exception | None = None
     for model in (settings.FAST_MODEL, settings.FAST_MODEL_FALLBACK):
-        buffer: list[dict] = []
+        yielded_any = False
         try:
             for event in stream_completion(messages, model):
-                buffer.append(event)
-            yield from buffer
-            return
-        except openai.APIError as exc:  # provider error -> try fallback
-            last_error = exc
-            buffer.clear()
-    if last_error is not None:
-        raise last_error
+                yielded_any = True
+                yield event
+            return  # attempt succeeded
+        except openai.APIError:
+            if yielded_any:
+                # Mid-stream failure: no retry, no duplicated prefix.
+                raise
+            # Failed before the first delta: try the fallback model once.
+            if model == settings.FAST_MODEL:
+                continue
+            raise
     raise RuntimeError("stream_with_fallback: no models configured")
