@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Notelyzer — Study Workspace</title>
+  <!-- Vendored PDF.js 4.10.38 (legacy build) — styles the selectable text layer. -->
+  <link rel="stylesheet" href="vendor/pdfjs/pdf_viewer.css" />
+  <!-- KaTeX via CDN (chat math rendering, finalized in tutor-chat.js). -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script type="module" src="assets/js/app.js"></script>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">Notelyzer</div>
+    <input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden />
+    <button id="upload-btn" class="btn primary" type="button">Upload document</button>
+    <span id="doc-title" class="doc-title">No document</span>
+    <div class="page-nav">
+      <button id="prev-page" class="btn" type="button" disabled>&lt;</button>
+      <span id="page-label" class="page-label">&ndash; / &ndash;</span>
+      <button id="next-page" class="btn" type="button" disabled>&gt;</button>
+    </div>
+  </header>
+
+  <main class="workspace-layout">
+    <section id="workspace" class="workspace" aria-label="Document workspace">
+      <p id="workspace-hint" class="workspace-hint">Upload a PDF or image to start reading.</p>
+      <div id="page-container" class="page-container" hidden>
+        <canvas id="doc-canvas" class="doc-layer"></canvas>
+        <div id="text-layer" class="textLayer"></div>
+      </div>
+    </section>
+
+    <aside id="tutor-panel" class="tutor-panel" aria-label="AI Tutor">
+      <div class="tutor-header">
+        AI Tutor
+        <span id="tutor-context" class="tutor-context"></span>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" type="text" placeholder="Ask about this page&hellip;" autocomplete="off" />
+        <button id="chat-send" class="btn primary" type="submit">Send</button>
+      </form>
+    </aside>
+  </main>
+</body>
+</html>

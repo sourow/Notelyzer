@@ -1,0 +1,198 @@
+/* Notelyzer demo — layout per Spec §4: toolbar top, viewport left, tutor right. */
+
+:root {
+  --toolbar-h: 52px;
+  --panel-w: 400px;
+  --border: #d9d9e3;
+  --accent: #4f46e5;
+  --accent-dark: #4338ca;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #f3f4f8;
+  color: #1f2333;
+}
+
+/* ---------- Toolbar ---------- */
+
+.toolbar {
+  height: var(--toolbar-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.2px;
+  color: var(--accent);
+}
+
+.doc-title {
+  color: #5a5f73;
+  font-size: 0.88rem;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-nav {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-label {
+  min-width: 64px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #3a3f55;
+}
+
+.btn {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2333;
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) { background: #f0f0f6; }
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn.primary:hover:not(:disabled) { background: var(--accent-dark); }
+
+/* ---------- Layout ---------- */
+
+.workspace-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr var(--panel-w);
+  min-height: 0;
+}
+
+/* ---------- Workspace (viewport) ---------- */
+
+.workspace {
+  position: relative;
+  overflow: auto;
+  background: #3c3f45;
+  padding: 24px 16px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.workspace-hint {
+  color: #cfd3da;
+  align-self: center;
+  margin-top: 20vh;
+}
+
+.page-container {
+  position: relative;   /* anchors the absolute .textLayer over the canvas */
+  background: #fff;
+  box-shadow: 0 2px 14px rgb(0 0 0 / 0.35);
+  align-self: flex-start;
+}
+
+.doc-layer { display: block; }
+
+/* .textLayer styling comes from the vendored pdf_viewer.css; the container
+   carries the --scale-factor variable the text layer requires. */
+
+/* ---------- Tutor panel ---------- */
+
+.tutor-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #fafafd;
+  border-left: 1px solid var(--border);
+}
+
+.tutor-header {
+  flex: none;
+  padding: 12px 14px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+}
+
+.tutor-context {
+  display: block;
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: #6a6f85;
+  margin-top: 2px;
+  min-height: 1em;
+}
+
+.chat-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-empty {
+  color: #8a8fa5;
+  font-size: 0.85rem;
+  text-align: center;
+  margin-top: 24px;
+}
+
+.chat-form {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+
+#chat-input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+}
+
+#chat-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}

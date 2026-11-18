@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from controller.documents_controller import router as documents_router
 from controller.tutor_controller import router as tutor_router
@@ -21,3 +24,9 @@ app.include_router(tutor_router)
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+# Serve the vanilla-JS frontend on the same origin. Mounted AFTER the API
+# routers so /api/* routes match first (plan Task 4).
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
