@@ -16,6 +16,6 @@ Thumbs.db
 __pycache__/
 *.pyc
 .venv/
-demo/backend/app/data/
+demo/backend/data/
 .superpowers/
 node_modules/
