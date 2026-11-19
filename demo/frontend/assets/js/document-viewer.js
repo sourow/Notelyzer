@@ -2,10 +2,14 @@
  *  drawImage for images. Exposes viewer.openDocument / setPage / currentPage /
  *  pageContainerEl. Plan Task 6 adds viewer.getSelection() on top of this. */
 
-import * as pdfjsLib from "../vendor/pdfjs/pdf.min.mjs";
+import * as pdfjsLib from "../../vendor/pdfjs/pdf.min.mjs";
 
 // Worker source MUST be set before any render call (plan Task 4 interface).
-pdfjsLib.GlobalWorkerOptions.workerSrc = "../vendor/pdfjs/pdf.worker.min.mjs";
+// import.meta.url-based so the worker path cannot drift from the import above.
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  "../../vendor/pdfjs/pdf.worker.min.mjs",
+  import.meta.url
+).href;
 
 const workspace = document.getElementById("workspace");
 const container = document.getElementById("page-container");

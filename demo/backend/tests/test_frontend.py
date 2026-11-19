@@ -1,7 +1,16 @@
-"""Frontend static mount (Task 4): / serves the vanilla-JS frontend."""
+"""Frontend static mount (Task 4): / serves the vanilla-JS frontend, and every
+module/script/stylesheet the page references actually resolves (regression for
+the Task 4 review: a module-relative import 404'd and the app never booted —
+no test loaded the module graph)."""
+import re
+from pathlib import Path
+from urllib.parse import urljoin
+
 from fastapi.testclient import TestClient
 
 import app
+
+FRONTEND = Path(__file__).resolve().parent.parent.parent / "frontend"
 
 
 def test_root_serves_index_html():
@@ -16,3 +25,41 @@ def test_api_still_reaches_routers_after_mount():
     client = TestClient(app.app)
     r = client.get("/api/health")
     assert r.status_code == 200 and r.json() == {"status": "ok"}
+
+
+def _relative_specs(text: str) -> list[str]:
+    """Relative specifiers in import/export statements and new URL(..., import.meta.url)."""
+    specs = []
+    for m in re.finditer(r'(?:import|export)\s+(?:[\w$*\s{},]+\s+from\s+)?["\']([^"\']+)["\']', text):
+        if m.group(1).startswith("."):
+            specs.append(m.group(1))
+    for m in re.finditer(r'new URL\(\s*["\']([^"\']+)["\']\s*,\s*import\.meta\.url', text):
+        if m.group(1).startswith("."):
+            specs.append(m.group(1))
+    return specs
+
+
+def test_module_graph_loads():
+    client = TestClient(app.app)
+    index = client.get("/").text
+
+    queue: list[str] = []
+    for url in re.findall(r'<(?:script|link)[^>]+(?:src|href)=["\']([^"\']+)["\']', index):
+        if not url.startswith(("http://", "https://", "/api")):
+            queue.append(urljoin("/", url))
+
+    seen: set[str] = set()
+    while queue:
+        url = queue.pop()
+        if url in seen:
+            continue
+        seen.add(url)
+        r = client.get(url)
+        assert r.status_code == 200, f"referenced asset 404s: {url}"
+        if url.rsplit(".", 1)[-1] in ("js", "mjs"):
+            # Browsers enforce strict MIME for module scripts.
+            assert "javascript" in r.headers.get("content-type", ""), (
+                f"module served as {r.headers.get('content-type')!r} (browsers refuse it): {url}"
+            )
+            for spec in _relative_specs(r.text):
+                queue.append(urljoin(url, spec))
