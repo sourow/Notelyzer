@@ -127,11 +127,23 @@ async function setPage(n) {
 prevBtn.addEventListener("click", () => setPage(page - 1));
 nextBtn.addEventListener("click", () => setPage(page + 1));
 
+/** Selected text from the PDF.js text layer (plan Task 6 interface).
+ *  Image pages have no text layer, so this is always "" there. Selections
+ *  outside the page container (e.g. in the chat panel) are ignored. */
+function getSelectedText() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) return "";
+  const range = sel.getRangeAt(0);
+  if (!container.contains(range.commonAncestorContainer)) return "";
+  return sel.toString().trim();
+}
+
 export const viewer = {
   openDocument,
   setPage,
   nextPage: () => setPage(page + 1),
   prevPage: () => setPage(page - 1),
+  getSelection: getSelectedText,
   /** Register a callback(page) fired whenever the current page changes. */
   set onPageChange(cb) {
     onPageChange = cb;

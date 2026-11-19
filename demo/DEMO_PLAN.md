@@ -151,10 +151,10 @@ def test_health_ok():
 **Interfaces:**
 - Consumes: Task 3 `selection` field; Task 5 `chat.ask`. Produces: selecting text shows pill → click prefills and sends with selection; Retry re-sends the exact last `{question, selection, page}`.
 
-- [ ] **Step 1:** Wire selection → pill → `chat.ask`. `mouseup`/`selectionchange` per Spec §5.2, pill hidden when selection empty.
-- [ ] **Step 2:** Retry button: shown after `error` event, preserves last question (Spec §8.6).
+- [x] **Step 1:** Wire selection → pill → `chat.ask`. `mouseup`/`selectionchange` per Spec §5.2, pill hidden when selection empty.
+- [x] **Step 2:** Retry button: shown after `error` event, preserves last question (Spec §8.6).
 - [ ] **Step 3: Verify manually** — select a paragraph → Explain → grounded answer; simulate provider failure (invalid model id in `.env`) → error event → swap to fallback model id → Retry works; image page (no text layer) → pill hidden, question still sends with hint context.
-- [ ] **Step 4: Commit** — `git commit -m "demo: selection pill, fallback UX and retry"`
+- [x] **Step 4: Commit** — `git commit -m "demo: selection pill, fallback UX and retry"`
 
 ### Task 7: E2E smoke test, README, demo script
 

@@ -1,5 +1,6 @@
-/** Tutor chat (Task 5): SSE streaming answers into bubbles, KaTeX finalize,
- *  client-side history display (last 6 turns, context display only).
+/** Tutor chat (Task 5) + selection pill and retry (Task 6): SSE streaming
+ *  answers into bubbles, KaTeX finalize, client-side history display (last
+ *  6 turns, context display only).
  *
  *  Wire contract (Task 3 backend): POST /api/tutor/ask returns
  *  text/event-stream with `data: {"type": "delta"|"done"|"error", ...}\n\n`
@@ -12,6 +13,7 @@ const messagesEl = document.getElementById("chat-messages");
 const form = document.getElementById("chat-form");
 const input = document.getElementById("chat-input");
 const sendBtn = document.getElementById("chat-send");
+const selectionPill = document.getElementById("selection-pill");
 
 let documentId = null;
 let documentLabel = "document";
@@ -71,10 +73,19 @@ function showError(textEl, message) {
   const error = el("div", "chat-error", `Something went wrong: ${message}`);
   const retryBtn = el("button", "btn retry-btn", "Retry");
   retryBtn.type = "button";
-  // Re-send wiring arrives in Task 6 (needs the stored last request).
-  retryBtn.dataset.pending = "1";
+  const failedBubble = textEl.parentElement; // remove on retry (Spec §8.6)
+  retryBtn.addEventListener("click", () => {
+    failedBubble.remove();
+    retry();
+  });
   textEl.append(error, retryBtn);
   scrollBottom();
+}
+
+/** Re-send the exact last {question, selection, page} (plan Task 6). */
+async function retry() {
+  if (busy || !lastRequest) return;
+  await runAsk(lastRequest);
 }
 
 /** KaTeX auto-render pass on a finished answer (plan Task 5 interface). */
@@ -194,6 +205,48 @@ form.addEventListener("submit", (e) => {
   const question = input.value;
   input.value = "";
   ask(question);
+});
+
+/* ---------- Selection pill (Task 6, Spec §5.2) ---------- */
+
+function hidePill() {
+  selectionPill.hidden = true;
+}
+
+function showPillAboveSelection() {
+  const selection = viewer.getSelection();
+  if (!selection) {
+    hidePill();
+    return;
+  }
+  const sel = window.getSelection();
+  const rect = sel.getRangeAt(0).getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) {
+    hidePill();
+    return;
+  }
+  selectionPill.hidden = false;
+  selectionPill.style.left = `${Math.round(rect.left + rect.width / 2)}px`;
+  selectionPill.style.top = `${Math.max(8, Math.round(rect.top - 44))}px`;
+}
+
+// Keep the text selection alive through the pill click.
+selectionPill.addEventListener("mousedown", (e) => e.preventDefault());
+
+selectionPill.addEventListener("click", () => {
+  const selection = viewer.getSelection();
+  hidePill();
+  if (!selection || busy) return;
+  input.value = selection; // prefill (plan Task 6: "prefills and sends")
+  ask(selection, selection);
+  input.value = "";
+});
+
+// Spec §5.2: selectionchange + mouseup drive the pill; empty selection hides it.
+document.addEventListener("selectionchange", showPillAboveSelection);
+document.getElementById("workspace").addEventListener("mouseup", () => {
+  // run after the browser settles the selection for this click
+  requestAnimationFrame(showPillAboveSelection);
 });
 
 showEmptyState();
