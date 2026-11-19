@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Iterator
 
@@ -16,6 +17,8 @@ from service.context_service import build_context
 from service.usage_logger import append as usage_append, summarize
 
 router = APIRouter()
+
+logger = logging.getLogger(__name__)
 
 _ID_RE = re.compile(r"[0-9a-f]{12}")
 _HISTORY: dict[str, list[dict]] = {}
@@ -76,7 +79,12 @@ async def ask(req: AskRequest):
                     yield f'data: {{"type": "done", "usage": {json.dumps(usage)}}}\n\n'
                     return
         except Exception as exc:  # provider failure after fallback
-            yield f'data: {{"type": "error", "message": {json.dumps(str(exc))}}}\n\n'
+            # Full detail goes to server logs only; the client gets a safe
+            # summary (raw provider bodies leak key-management URLs, e.g. a
+            # 403 key limit).
+            logger.exception("tutor ask failed")
+            message = ai_service.client_error_message(exc)
+            yield f'data: {{"type": "error", "message": {json.dumps(message)}}}\n\n'
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 

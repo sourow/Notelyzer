@@ -291,3 +291,82 @@ def test_stream_with_fallback_yields_first_delta_live(monkeypatch):
     rest = list(gen)
     assert rest == [{"type": "done", "usage": {"input": 1, "output": 0}}]
     assert source_exhausted
+
+
+def _raise_stream(exc):
+    def fake_stream(messages):
+        raise exc
+        yield  # pragma: no cover - keeps fake_stream a generator
+
+    return fake_stream
+
+
+def test_provider_403_error_message_is_client_safe(monkeypatch, tmp_path):
+    """A 403 key-limit failure must surface a short client-safe message in
+    the SSE error event: no key-management URL, no key id, no raw provider
+    body (the owner saw the leak in the chatbox on 2026-11-20). Full detail
+    stays in server logs only."""
+    doc_id = _make_doc(
+        monkeypatch,
+        tmp_path,
+        "000000000003",
+        [{"page": 1, "text": "x", "has_text": True}],
+    )
+    leaky = (
+        "Error code: 403 - Key limit exceeded (total limit). Manage it using "
+        "https://openrouter.ai/workspaces/default/keys/"
+        "7606bd3674c75eaf481043e2ab57bd3448e1bd17a223cc5d86a35e5a531ed3e1 "
+        "$0.00 of $0.00 used; does not reset."
+    )
+    exc = openai.PermissionDeniedError(
+        leaky,
+        response=httpx.Response(
+            403,
+            request=httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions"),
+        ),
+        body=None,
+    )
+    monkeypatch.setattr(ai_service, "stream_with_fallback", _raise_stream(exc))
+
+    client = TestClient(app.app)
+    r = client.post(
+        "/api/tutor/ask",
+        json={"document_id": doc_id, "page": 1, "question": "q"},
+    )
+    assert r.status_code == 200, r.text
+    evs = _sse_events(r.text)
+    assert [e["type"] for e in evs] == ["error"]
+    message = evs[0]["message"]
+    assert "openrouter.ai" not in message
+    assert "7606bd" not in message
+    assert "Key limit exceeded" not in message
+    assert message == (
+        "AI request rejected - check the OpenRouter API key and its credit limit."
+    )
+
+
+def test_unexpected_error_message_is_generic(monkeypatch, tmp_path):
+    """Non-provider exceptions must never leak internal details either."""
+    doc_id = _make_doc(
+        monkeypatch,
+        tmp_path,
+        "000000000004",
+        [{"page": 1, "text": "x", "has_text": True}],
+    )
+    monkeypatch.setattr(
+        ai_service,
+        "stream_with_fallback",
+        _raise_stream(Exception("secret internal path C:\\Users\\x\\key.pem")),
+    )
+    client = TestClient(app.app)
+    r = client.post(
+        "/api/tutor/ask",
+        json={"document_id": doc_id, "page": 1, "question": "q"},
+    )
+    assert r.status_code == 200, r.text
+    evs = _sse_events(r.text)
+    assert [e["type"] for e in evs] == ["error"]
+    message = evs[0]["message"]
+    assert "secret" not in message
+    assert "key.pem" not in message
+    assert message == "Unexpected server error - try again."

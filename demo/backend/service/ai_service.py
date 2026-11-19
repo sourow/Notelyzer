@@ -1,11 +1,14 @@
 """AI streaming service with fast-model fallback (Task 3)."""
 from __future__ import annotations
 
+import logging
 from typing import Iterator
 
 import openai
 
 from config import settings
+
+logger = logging.getLogger(__name__)
 
 _client: openai.OpenAI | None = None
 
@@ -19,6 +22,25 @@ def _get_client() -> openai.OpenAI:
             api_key=settings.OPENROUTER_API_KEY,
         )
     return _client
+
+
+def client_error_message(exc: Exception) -> str:
+    """Map a failure to a short, client-safe SSE error message.
+
+    Raw provider bodies leak account URLs and key identifiers (a 403
+    key-limit body carries a key-management link, 2026-11-20), so str(exc)
+    is never forwarded to the client. Callers log the exception server-side
+    for the full detail.
+    """
+    if isinstance(exc, (openai.AuthenticationError, openai.PermissionDeniedError)):
+        return "AI request rejected - check the OpenRouter API key and its credit limit."
+    if isinstance(exc, openai.RateLimitError):
+        return "AI provider rate limit hit - wait a moment and retry."
+    if isinstance(exc, openai.APIConnectionError):
+        return "Could not reach the AI provider - check the connection and retry."
+    if isinstance(exc, openai.APIError):
+        return "AI provider error - try again."
+    return "Unexpected server error - try again."
 
 
 def stream_completion(messages: list[dict], model: str) -> Iterator[dict]:
