@@ -24,6 +24,14 @@
       <span id="page-label" class="page-label">&ndash; / &ndash;</span>
       <button id="next-page" class="btn" type="button" disabled>&gt;</button>
     </div>
+    <!-- Live Watcher tools (Spec §4.1/§4.2 demo slice): select vs ink -->
+    <div id="tool-nav" class="tool-nav" hidden>
+      <button id="tool-select" class="btn tool-btn active" type="button" title="Select text">⬚</button>
+      <button id="tool-pen" class="btn tool-btn" type="button" title="Pen">&#9998;</button>
+      <button id="tool-highlighter" class="btn tool-btn" type="button" title="Highlighter">&#128396;</button>
+      <button id="ink-undo" class="btn tool-btn" type="button" title="Undo last stroke">&#8617;</button>
+      <button id="ink-clear" class="btn tool-btn" type="button" title="Clear all ink">&#10005;</button>
+    </div>
   </header>
 
   <main class="workspace-layout">
@@ -32,6 +40,9 @@
       <div id="page-container" class="page-container" hidden>
         <canvas id="doc-canvas" class="doc-layer"></canvas>
         <div id="text-layer" class="textLayer"></div>
+        <!-- Layer 1b: pen/highlighter ink (Spec §2). Takes pointer events only
+             in ink tools; select mode passes clicks to the text layer below. -->
+        <canvas id="ink-canvas" class="ink-layer"></canvas>
       </div>
     </section>
 
@@ -53,6 +64,11 @@
        child of the page stack (Spec §4.1), positioned above the selection. -->
   <button id="selection-pill" class="selection-pill" type="button" hidden>
     Explain selection
+  </button>
+  <!-- Floating pill over an ink mark (Spec §4.2.6): shown after the tool's
+       idle timer fires on a stroke cluster; no API call until tapped. -->
+  <button id="ink-pill" class="selection-pill" type="button" hidden>
+    Explain mark
   </button>
 </body>
 </html>

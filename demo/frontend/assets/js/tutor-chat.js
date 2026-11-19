@@ -42,11 +42,12 @@ function addChip(label) {
   return el("span", "chip", label);
 }
 
-function addUserBubble(question, selection, pageNo) {
+function addUserBubble(question, selection, pageNo, tool) {
   const bubble = el("div", "bubble user");
   const chips = el("div", "chips");
   chips.append(addChip(`Page ${pageNo}`));
   if (selection) chips.append(addChip("Selection"));
+  if (tool) chips.append(addChip(tool === "highlighter" ? "Highlighter" : "Pen mark"));
   bubble.append(chips);
   bubble.append(el("div", "bubble-text", question));
   messagesEl.append(bubble);
@@ -130,24 +131,58 @@ function answerChunk(event) {
   return ""; // ignore reasoning_content and any other delta fields
 }
 
-async function runAsk({ question, selection, page }) {
-  lastRequest = { question, selection, page };
-  addUserBubble(question, selection, page);
+async function runAsk(request) {
+  lastRequest = request;
+  addUserBubble(request.question, request.selection, request.page, request.tool);
   const { textEl } = addAssistantBubble();
   setBusy(true);
 
   let answer = "";
+  let spoken = 0;
+  /** Live voice (Spec §5.5.6): hand each finished sentence to voice-controls
+   *  as it streams, then the remainder on done. */
+  const emitSentences = (final) => {
+    if (typeof chat.onAnswerSentence !== "function") return;
+    for (;;) {
+      const rest = answer.slice(spoken);
+      const match = final
+        ? rest.trim()
+          ? rest
+          : ""
+        : rest.match(/[\s\S]*?[.!?]+(\s|$)/);
+      if (!match) break;
+      const chunk = final ? rest : match[0];
+      chat.onAnswerSentence(chunk);
+      spoken += chunk.length;
+      if (final) break;
+    }
+  };
+
   try {
-    const response = await fetch("/api/tutor/ask", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        document_id: documentId,
-        page,
-        question,
-        selection,
-      }),
-    });
+    let response;
+    if (request.crop) {
+      // Live Watcher crop ask (Spec §5): multipart, crop as a binary part.
+      const form = new FormData();
+      form.append("document_id", documentId);
+      form.append("page", String(request.page));
+      form.append("question", request.question);
+      form.append("selection", request.selection || "");
+      form.append("text_under_mark", request.textUnderMark || "");
+      form.append("tool", request.tool || "pen");
+      form.append("crop", request.crop, "crop.png");
+      response = await fetch("/api/tutor/ask-crop", { method: "POST", body: form });
+    } else {
+      response = await fetch("/api/tutor/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          document_id: documentId,
+          page: request.page,
+          question: request.question,
+          selection: request.selection,
+        }),
+      });
+    }
     if (!response.ok || !response.body) {
       const body = await response.json().catch(() => null);
       throw new Error(body && body.detail ? String(body.detail) : `HTTP ${response.status}`);
@@ -156,12 +191,14 @@ async function runAsk({ question, selection, page }) {
       if (event.type === "delta") {
         answer += answerChunk(event);
         textEl.textContent = answer;
+        emitSentences(false);
         scrollBottom();
       } else if (event.type === "done") {
-        history.push({ question, answer });
+        history.push({ question: request.question, answer });
         if (history.length > 6) history = history.slice(-6);
         renderMath(textEl);
-        if (chat.onAnswerText) chat.onAnswerText(answer); // voice playback hook
+        emitSentences(true);
+        if (chat.onAnswerText) chat.onAnswerText(answer); // full-answer hook
         break;
       } else if (event.type === "error") {
         showError(textEl, event.message || "provider error");
@@ -194,6 +231,29 @@ async function ask(question, selection = "") {
     question: trimmed,
     selection,
     page: Math.max(1, viewer.currentPage || 1),
+  });
+}
+
+/** Crop ask (Live Watcher, Spec §5): a pen/highlighter mark's composite
+ *  crop travels with the question; used by the mark pill and voice. */
+async function askCrop({ question, crop, textUnderMark = "", tool = "pen", selection = "" }) {
+  if (busy) {
+    alert("Still answering — try again in a moment.");
+    return;
+  }
+  if (!documentId) {
+    alert("Upload a document first.");
+    return;
+  }
+  const trimmed = String(question || "").trim();
+  if (!trimmed) return;
+  await runAsk({
+    question: trimmed,
+    selection,
+    page: Math.max(1, viewer.currentPage || 1),
+    crop,
+    textUnderMark,
+    tool,
   });
 }
 
@@ -257,6 +317,7 @@ document.getElementById("workspace").addEventListener("mouseup", () => {
 
 showEmptyState();
 
-/** Voice hook (Spec §5.5 demo slice): voice-controls assigns a callback that
- *  receives each finished answer's text for speech playback. */
-export const chat = { ask, setDocument, onAnswerText: null };
+/** Voice hooks (Spec §5.5 demo slice): voice-controls assigns callbacks —
+ *  onAnswerSentence fires per streamed sentence (live playback),
+ *  onAnswerText fires once with the full answer. */
+export const chat = { ask, setDocument, askCrop, onAnswerText: null, onAnswerSentence: null };

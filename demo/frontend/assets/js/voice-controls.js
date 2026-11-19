@@ -1,11 +1,12 @@
 /** Voice controls (Spec §5.5, demo slice): mic toggle → /api/voice/transcribe
- *  → ask through the normal chat flow → finished answer spoken via
- *  /api/voice/speak. Click once to start recording (button pulses red),
- *  click again to stop and send. Chrome/Edge WebM is the demo path (§3.1:
- *  Safari MP4 remux is a graduation item). */
+ *  → ask through the normal chat flow → the answer is spoken LIVE,
+ *  sentence-by-sentence while it streams (§5.5.6). On recording start the
+ *  watcher provides the context snapshot (§4.2.10): a recent ink mark (crop
+ *  + text) or the current text selection travels with the spoken question. */
 
 import { transcribeAudio, speakText } from "./api.js";
 import { chat } from "./tutor-chat.js";
+import { watcher } from "./watcher.js";
 
 const micBtn = document.getElementById("mic-btn");
 
@@ -14,10 +15,14 @@ let recorder = null;
 let chunks = [];
 let starting = false;
 let currentAudio = null;
+let voiceContext = null; // watcher snapshot taken at recording start
+let utterGen = 0; // bumps on stopPlayback → queued sentences stop
+let speakQueue = Promise.resolve();
 
 function stopPlayback() {
   // §5.5: a new recording ducks/stops playback so the mic never picks up
-  // the tutor's voice.
+  // the tutor's voice; queued sentence speech is dropped too.
+  utterGen++;
   if (currentAudio) {
     currentAudio.pause();
     currentAudio.src = "";
@@ -45,6 +50,9 @@ async function startRecording() {
   starting = true;
   try {
     stopPlayback();
+    // §4.2.10: snapshot immediately — the in-progress stroke's bounds if the
+    // student is mid-stroke, else the most recent cluster, else page text.
+    voiceContext = watcher.contextSnapshot();
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     chunks = [];
     const mimeType = MediaRecorder.isTypeSupported("audio/webm")
@@ -82,7 +90,19 @@ async function onRecordingStop() {
     const { text } = await transcribeAudio(blob);
     const transcript = String(text || "").trim();
     if (!transcript) return;
-    chat.ask(transcript); // busy → visible prefill in the input (not dropped)
+    if (voiceContext && voiceContext.mark) {
+      // Spoken question about the inked mark: crop + text travel with it.
+      const crop = await watcher.cropForBounds(voiceContext.mark.bounds);
+      chat.askCrop({
+        question: transcript,
+        crop,
+        textUnderMark: voiceContext.mark.text,
+        tool: voiceContext.mark.tool,
+      });
+    } else {
+      chat.ask(transcript, voiceContext ? voiceContext.selection : "");
+    }
+    voiceContext = null;
   } catch (err) {
     alert(`Transcription failed: ${err.message}`);
   } finally {
@@ -103,23 +123,38 @@ function stripForSpeech(text) {
     .trim();
 }
 
-async function speakAnswer(answerText) {
-  stopPlayback();
-  const spoken = stripForSpeech(answerText);
-  if (!spoken) return;
-  try {
-    const blob = await speakText(spoken);
-    currentAudio = new Audio(URL.createObjectURL(blob));
-    const audio = currentAudio;
-    audio.addEventListener("ended", () => {
-      URL.revokeObjectURL(audio.src);
-      if (currentAudio === audio) currentAudio = null;
+function playTts(text, gen) {
+  return speakText(text)
+    .then((blob) => {
+      if (gen !== utterGen) return; // superseded while synthesizing
+      return new Promise((resolve) => {
+        const audio = new Audio(URL.createObjectURL(blob));
+        currentAudio = audio;
+        audio.addEventListener("ended", () => {
+          URL.revokeObjectURL(audio.src);
+          if (currentAudio === audio) currentAudio = null;
+          resolve();
+        });
+        audio.addEventListener("error", () => resolve());
+        audio.play().catch(() => resolve());
+      });
+    })
+    .catch((err) => {
+      // The answer is already on screen; spoken playback is best-effort.
+      console.warn("voice playback skipped:", err.message);
     });
-    await audio.play();
-  } catch (err) {
-    // The answer is already on screen; spoken playback is best-effort.
-    console.warn("voice playback skipped:", err.message);
-  }
+}
+
+/** Queue one streamed sentence; playback stays in order and stops the
+ *  moment a new recording starts (gen bump). */
+function enqueueSpeech(sentence) {
+  const gen = utterGen;
+  const spoken = stripForSpeech(sentence);
+  if (!spoken) return;
+  speakQueue = speakQueue.then(() => {
+    if (gen !== utterGen) return; // superseded
+    return playTts(spoken, gen);
+  });
 }
 
 micBtn.addEventListener("click", () => {
@@ -127,4 +162,4 @@ micBtn.addEventListener("click", () => {
   else startRecording();
 });
 
-chat.onAnswerText = speakAnswer;
+chat.onAnswerSentence = enqueueSpeech;

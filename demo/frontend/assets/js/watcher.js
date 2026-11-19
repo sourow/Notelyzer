@@ -1,0 +1,362 @@
+/** Live Watcher (Spec §4.2, demo slice): ink capture on Layer 1b, proximity
+ *  clustering, tool-specific idle detection, the mark pill, composite crop
+ *  generation, text-under-mark extraction, and context snapshots for voice
+ *  (§4.2.10). Strokes are stored normalized (§9); engine math runs in
+ *  canvas pixels via getBoundingClientRect (the §4.2 one-coordinate rule).
+ *
+ *  Demo simplifications (expire at graduation): one ink canvas (highlighter
+ *  = translucent stroke), no eraser, no zoom/pan, no OCR — scanned pages
+ *  send the crop with empty text_under_mark. */
+
+import { viewer } from "./document-viewer.js";
+import { chat } from "./tutor-chat.js";
+
+const inkCanvas = document.getElementById("ink-canvas");
+const inkCtx = inkCanvas.getContext("2d");
+const pill = document.getElementById("ink-pill");
+const toolSelect = document.getElementById("tool-select");
+const toolPen = document.getElementById("tool-pen");
+const toolHighlighter = document.getElementById("tool-highlighter");
+const undoBtn = document.getElementById("ink-undo");
+const clearBtn = document.getElementById("ink-clear");
+const toolNav = document.getElementById("tool-nav");
+
+const INK_STYLE = {
+  pen: { color: "#1a73e8", widthCss: 2.5, alpha: 1 },
+  highlighter: { color: "#f6c344", widthCss: 16, alpha: 0.4 },
+};
+const DEBOUNCE_MS = { pen: 1500, highlighter: 1000 };
+const GAP_CSS_PX = 60; // cluster join distance (Spec §4.2.3)
+const MIN_MARK_CSS_PX = 20; // accident filter (Spec §4.2.5)
+const PILL_HIDE_MS = 6000; // auto-hide (Spec §4.2.6)
+
+let tool = "select";
+let strokes = []; // finished strokes on this page: {tool, points[{x,y}], bounds{x0,y0,x1,y1}} (normalized)
+let active = null; // in-progress stroke
+let debounceTimer = null;
+let pillTimer = null;
+let currentCluster = null; // {bounds, text, tool} for the visible pill
+
+/* ---------- tool switching (Spec §4.1) ---------- */
+
+function setTool(next) {
+  tool = next;
+  // Layer 1b is the single event target in ink tools; select mode lets
+  // clicks fall through to the PDF text layer below.
+  inkCanvas.style.pointerEvents = tool === "select" ? "none" : "auto";
+  inkCanvas.classList.toggle("ink-active", tool !== "select");
+  toolSelect.classList.toggle("active", tool === "select");
+  toolPen.classList.toggle("active", tool === "pen");
+  toolHighlighter.classList.toggle("active", tool === "highlighter");
+  cancelDebounce();
+  hidePill();
+}
+
+/* ---------- coordinates ---------- */
+
+function toNorm(e) {
+  const rect = inkCanvas.getBoundingClientRect();
+  return {
+    x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
+    y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)),
+  };
+}
+
+/** Canvas px per CSS px (device-pixel-ratio-aware scale factor). */
+function cssToCanvas() {
+  const cssW = parseFloat(inkCanvas.style.width) || inkCanvas.width;
+  return inkCanvas.width / cssW;
+}
+
+function normBoundsToCanvasPx(b) {
+  return {
+    x0: b.x0 * inkCanvas.width,
+    y0: b.y0 * inkCanvas.height,
+    x1: b.x1 * inkCanvas.width,
+    y1: b.y1 * inkCanvas.height,
+  };
+}
+
+/* ---------- stroke capture (Spec §4.2.1-2) ---------- */
+
+function startStroke(e) {
+  if (tool === "select") return;
+  if (e.pointerType === "touch") return; // palm rejection (Spec §7.2)
+  e.preventDefault();
+  inkCanvas.setPointerCapture(e.pointerId);
+  const p = toNorm(e);
+  active = {
+    tool,
+    points: [p],
+    bounds: { x0: p.x, y0: p.y, x1: p.x, y1: p.y },
+  };
+  cancelDebounce();
+  hidePill();
+}
+
+function moveStroke(e) {
+  if (!active) return;
+  const p = toNorm(e);
+  const prev = active.points[active.points.length - 1];
+  active.points.push(p);
+  active.bounds = {
+    x0: Math.min(active.bounds.x0, p.x),
+    y0: Math.min(active.bounds.y0, p.y),
+    x1: Math.max(active.bounds.x1, p.x),
+    y1: Math.max(active.bounds.y1, p.y),
+  };
+  drawSegment(prev, p, active.tool);
+}
+
+function endStroke() {
+  if (!active) return;
+  if (active.points.length > 1) strokes.push(active);
+  active = null;
+  scheduleDebounce();
+}
+
+function drawSegment(a, b, inkTool) {
+  const style = INK_STYLE[inkTool];
+  const f = cssToCanvas();
+  inkCtx.save();
+  inkCtx.globalAlpha = style.alpha;
+  inkCtx.strokeStyle = style.color;
+  inkCtx.lineWidth = style.widthCss * f;
+  inkCtx.lineCap = "round";
+  inkCtx.lineJoin = "round";
+  inkCtx.beginPath();
+  inkCtx.moveTo(a.x * inkCanvas.width, a.y * inkCanvas.height);
+  inkCtx.lineTo(b.x * inkCanvas.width, b.y * inkCanvas.height);
+  inkCtx.stroke();
+  inkCtx.restore();
+}
+
+function redrawAll() {
+  inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+  for (const stroke of strokes) {
+    for (let i = 1; i < stroke.points.length; i++) {
+      drawSegment(stroke.points[i - 1], stroke.points[i], stroke.tool);
+    }
+  }
+}
+
+/* ---------- clustering + idle detection (Spec §4.2.3-4) ---------- */
+
+function expand(b, gap) {
+  return {
+    x0: b.x0 - gap,
+    y0: b.y0 - gap,
+    x1: b.x1 + gap,
+    y1: b.y1 + gap,
+  };
+}
+
+function overlaps(a, b) {
+  return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
+}
+
+/** Cluster strokes whose boxes are near each other; returns clusters in
+ *  normalized bounds, first-cluster = earliest stroke. */
+function clusterStrokes() {
+  const gap = (GAP_CSS_PX / (parseFloat(inkCanvas.style.width) || inkCanvas.width));
+  const clusters = [];
+  for (const s of strokes) {
+    const hit = clusters.find((c) => overlaps(expand(c.bounds, gap), s.bounds));
+    if (hit) {
+      hit.strokes.push(s);
+      hit.bounds = {
+        x0: Math.min(hit.bounds.x0, s.bounds.x0),
+        y0: Math.min(hit.bounds.y0, s.bounds.y0),
+        x1: Math.max(hit.bounds.x1, s.bounds.x1),
+        y1: Math.max(hit.bounds.y1, s.bounds.y1),
+      };
+    } else {
+      clusters.push({ strokes: [s], bounds: { ...s.bounds } });
+    }
+  }
+  return clusters;
+}
+
+function scheduleDebounce() {
+  cancelDebounce();
+  if (!strokes.length) return;
+  debounceTimer = setTimeout(fireCluster, DEBOUNCE_MS[strokes[strokes.length - 1].tool] || 1500);
+}
+
+function cancelDebounce() {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+  }
+}
+
+function fireCluster() {
+  debounceTimer = null;
+  if (!strokes.length) return;
+  const last = strokes[strokes.length - 1];
+  const cluster = clusterStrokes().find((c) => c.strokes.includes(last));
+  if (!cluster) return;
+
+  // Accident filter (Spec §4.2.5): tiny dots are not questions.
+  const rect = inkCanvas.getBoundingClientRect();
+  const wCss = (cluster.bounds.x1 - cluster.bounds.x0) * rect.width;
+  const hCss = (cluster.bounds.y1 - cluster.bounds.y0) * rect.height;
+  if (Math.max(wCss, hCss) < MIN_MARK_CSS_PX) return;
+
+  showPill(cluster);
+}
+
+/* ---------- the mark pill (Spec §4.2.6) ---------- */
+
+function showPill(cluster) {
+  currentCluster = {
+    bounds: { ...cluster.bounds },
+    tool: cluster.strokes[cluster.strokes.length - 1].tool,
+    text: textUnderMark(cluster.bounds),
+  };
+  const rect = inkCanvas.getBoundingClientRect();
+  const x = rect.left + ((cluster.bounds.x0 + cluster.bounds.x1) / 2) * rect.width;
+  const y = rect.top + cluster.bounds.y0 * rect.height;
+  pill.style.left = `${Math.round(x)}px`;
+  pill.style.top = `${Math.max(8, Math.round(y - 44))}px`;
+  pill.hidden = false;
+  if (pillTimer) clearTimeout(pillTimer);
+  pillTimer = setTimeout(hidePill, PILL_HIDE_MS);
+}
+
+function hidePill() {
+  pill.hidden = true;
+  if (pillTimer) {
+    clearTimeout(pillTimer);
+    pillTimer = null;
+  }
+}
+
+/** Keep the pill clickable through the click that lands on it. */
+pill.addEventListener("mousedown", (e) => e.preventDefault());
+
+pill.addEventListener("click", async () => {
+  const cluster = currentCluster;
+  hidePill();
+  if (!cluster) return;
+  const crop = await cropForBounds(cluster.bounds);
+  chat.askCrop({
+    question: "Explain this mark",
+    crop,
+    textUnderMark: cluster.text,
+    tool: cluster.tool,
+  });
+});
+
+/* ---------- text under a pen mark (Spec §4.2.8) ---------- */
+
+function textUnderMark(boundsNorm) {
+  const rect = inkCanvas.getBoundingClientRect();
+  const box = {
+    left: rect.left + boundsNorm.x0 * rect.width,
+    right: rect.left + boundsNorm.x1 * rect.width,
+    top: rect.top + boundsNorm.y0 * rect.height,
+    bottom: rect.top + boundsNorm.y1 * rect.height,
+  };
+  const parts = [];
+  for (const span of container().querySelectorAll(".textLayer span")) {
+    const r = span.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) continue;
+    const intersects =
+      r.left < box.right && box.left < r.right && r.top < box.bottom && box.top < r.bottom;
+    if (intersects && span.textContent) parts.push(span.textContent);
+  }
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+/** page-container lives above the viewer's element refs. */
+function container() {
+  return inkCanvas.parentElement;
+}
+
+/* ---------- composite crop (Spec §4.2.9) ---------- */
+
+async function cropForBounds(boundsNorm) {
+  const doc = viewer.docCanvasEl;
+  const f = cssToCanvas();
+  const pad = Math.round(25 * f);
+  const b = normBoundsToCanvasPx(boundsNorm);
+  const x = Math.max(0, Math.round(b.x0 - pad));
+  const y = Math.max(0, Math.round(b.y0 - pad));
+  const w = Math.max(1, Math.min(doc.width - x, Math.round(b.x1 - b.x0 + pad * 2)));
+  const h = Math.max(1, Math.min(doc.height - y, Math.round(b.y1 - b.y0 + pad * 2)));
+
+  const off = document.createElement("canvas");
+  off.width = w;
+  off.height = h;
+  const ctx = off.getContext("2d");
+  ctx.drawImage(doc, x, y, w, h, 0, 0, w, h); // Layer 0: clean document
+  ctx.drawImage(inkCanvas, x, y, w, h, 0, 0, w, h); // Layer 1b: the ink
+  return new Promise((resolve) => off.toBlob(resolve, "image/png"));
+}
+
+/* ---------- voice context snapshot (Spec §4.2.10) ---------- */
+
+function contextSnapshot() {
+  let boundsNorm = null;
+  let markTool = null;
+  if (active) {
+    boundsNorm = { ...active.bounds };
+    markTool = active.tool;
+  } else if (strokes.length) {
+    const last = strokes[strokes.length - 1];
+    const cluster = clusterStrokes().find((c) => c.strokes.includes(last));
+    if (cluster) {
+      boundsNorm = { ...cluster.bounds };
+      markTool = last.tool;
+    }
+  }
+  return {
+    selection: viewer.getSelection(),
+    mark: boundsNorm
+      ? { bounds: boundsNorm, tool: markTool, text: textUnderMark(boundsNorm) }
+      : null,
+  };
+}
+
+/* ---------- page lifecycle + buttons ---------- */
+
+viewer.onPageChanged(() => {
+  strokes = [];
+  active = null;
+  cancelDebounce();
+  hidePill();
+  inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+});
+
+undoBtn.addEventListener("click", () => {
+  strokes.pop();
+  redrawAll();
+  hidePill();
+});
+
+clearBtn.addEventListener("click", () => {
+  strokes = [];
+  redrawAll();
+  hidePill();
+});
+
+toolSelect.addEventListener("click", () => setTool("select"));
+toolPen.addEventListener("click", () => setTool("pen"));
+toolHighlighter.addEventListener("click", () => setTool("highlighter"));
+
+inkCanvas.addEventListener("pointerdown", startStroke);
+inkCanvas.addEventListener("pointermove", moveStroke);
+inkCanvas.addEventListener("pointerup", endStroke);
+inkCanvas.addEventListener("pointercancel", endStroke);
+
+/** Toolbar becomes visible with the first document (app.js). */
+export function watcherDocumentOpened() {
+  toolNav.hidden = false;
+}
+
+export const watcher = {
+  setTool,
+  contextSnapshot,
+  cropForBounds,
+};

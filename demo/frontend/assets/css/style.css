@@ -128,6 +128,36 @@ body {
 
 .doc-layer { display: block; }
 
+/* ---------- Live Watcher ink layer + tools (Spec §2/§4.2 demo slice) ---------- */
+
+.ink-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none; /* select mode default; watcher.js flips it in ink tools */
+  touch-action: none;   /* Spec §7.1: stop the browser treating pen as scroll */
+  -webkit-user-select: none;
+  user-select: none;
+  z-index: 5;
+}
+
+.tool-nav {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+.tool-btn {
+  padding: 0.35rem 0.55rem;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.tool-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 /* .textLayer styling comes from the vendored pdf_viewer.css; the container
    carries the --scale-factor variable the text layer requires. */
 

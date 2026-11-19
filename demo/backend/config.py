@@ -50,6 +50,7 @@ class Settings:
     STT_MODEL: str = _env("STT_MODEL", "")
     TTS_MODEL: str = _env("TTS_MODEL", "")
     TTS_VOICE: str = _env("TTS_VOICE", "")
+    VISION_MODEL: str = _env("VISION_MODEL", "")
     HISTORY_TURNS: int = int(_env("HISTORY_TURNS", "6"))
     MAX_UPLOAD_MB: int = int(_env("MAX_UPLOAD_MB", "50"))
     PRICE_IN_PER_M: float = float(_env("PRICE_IN_PER_M", "0.50"))

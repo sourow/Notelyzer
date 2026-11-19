@@ -78,3 +78,21 @@ def test_voice_ui_wired():
     api_js = client.get("/assets/js/api.js").text
     assert "/api/voice/transcribe" in api_js
     assert "/api/voice/speak" in api_js
+
+
+def test_watcher_ui_wired():
+    """Live Watcher (Spec §4.2 demo slice): ink canvas, tool buttons and the
+    mark pill exist; watcher.js resolves through the module graph and does
+    pointer capture + composite crop."""
+    client = TestClient(app.app)
+    index = client.get("/").text
+    assert 'id="ink-canvas"' in index
+    assert 'id="tool-pen"' in index
+    assert 'id="tool-highlighter"' in index
+    assert 'id="ink-pill"' in index
+
+    js = client.get("/assets/js/watcher.js")
+    assert js.status_code == 200, "watcher.js missing"
+    assert "pointerdown" in js.text
+    assert "toBlob" in js.text  # composite crop generation
+    assert "getBoundingClientRect" in js.text  # coordinate rule (Spec §4.2)

@@ -15,6 +15,7 @@ const workspace = document.getElementById("workspace");
 const container = document.getElementById("page-container");
 const canvas = document.getElementById("doc-canvas");
 const canvasCtx = canvas.getContext("2d");
+const inkCanvas = document.getElementById("ink-canvas");
 const textLayerEl = document.getElementById("text-layer");
 const hint = document.getElementById("workspace-hint");
 const pageLabel = document.getElementById("page-label");
@@ -27,6 +28,16 @@ let pageCount = 0;
 let page = 0; // viewer.currentPage, 1-based
 let renderSeq = 0; // supersedes stale async renders on fast nav
 let onPageChange = null; // callback(page) — app.js wires chat context
+let pageListeners = []; // additional page-change listeners (watcher.js)
+
+/** Keep the ink layer (Layer 1b, Spec §2) pixel-aligned with Layer 0.
+ *  Resizing also wipes it — strokes are redrawn from the store by watcher. */
+function syncInkCanvas() {
+  inkCanvas.width = canvas.width;
+  inkCanvas.height = canvas.height;
+  inkCanvas.style.width = canvas.style.width;
+  inkCanvas.style.height = canvas.style.height;
+}
 
 /** Fit-width CSS scale for a page proxy, clamped to keep huge pages sane. */
 function fitScale(pageProxy) {
@@ -56,6 +67,7 @@ async function renderPdfPage(n) {
     .promise;
   if (seq !== renderSeq) return; // a newer page render took over
 
+  syncInkCanvas();
   textLayerEl.replaceChildren();
   textLayerEl.className = "textLayer";
   const textLayer = new pdfjsLib.TextLayer({
@@ -84,6 +96,8 @@ async function renderImage(url) {
   canvas.style.height = `${h}px`;
   canvasCtx.drawImage(img, 0, 0, w, h);
 
+  syncInkCanvas();
+
   // Image pages have no text layer — selection stays empty (Task 6 hides the pill).
   textLayerEl.replaceChildren();
 }
@@ -93,6 +107,7 @@ function updateNav() {
   prevBtn.disabled = page <= 1;
   nextBtn.disabled = page >= pageCount;
   if (typeof onPageChange === "function") onPageChange(page);
+  for (const cb of pageListeners) cb(page);
 }
 
 async function openDocument(uploadResponse) {
@@ -152,6 +167,10 @@ export const viewer = {
   set onPageChange(cb) {
     onPageChange = cb;
   },
+  /** Additional page-change listeners (watcher.js resets ink per page). */
+  onPageChanged(cb) {
+    pageListeners.push(cb);
+  },
   get currentPage() {
     return page;
   },
@@ -164,5 +183,13 @@ export const viewer = {
   /** Wrapper element holding canvas + text layer (plan Task 4 interface). */
   get pageContainerEl() {
     return container;
+  },
+  /** Layer 0 (clean document pixels) for the composite crop (Spec §4.2.9). */
+  get docCanvasEl() {
+    return canvas;
+  },
+  /** Layer 1b ink canvas (Spec §2). */
+  get inkCanvasEl() {
+    return inkCanvas;
   },
 };
