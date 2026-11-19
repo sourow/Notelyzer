@@ -1,0 +1,97 @@
+# Notelyzer — Hackathon Demo Slice
+
+A trimmed, working proof of the Notelyzer core loop (Architecture v2.4,
+`../plan/AI_Study_Workspace_Project_Architecture.md`):
+
+> upload a document → see its pages → ask questions with page-anchored context →
+> receive streamed, grounded answers — with real token/cost data from `/api/usage`.
+
+Backend: FastAPI + PyMuPDF + openai SDK → OpenRouter. Frontend: vanilla ES
+modules, PDF.js (vendored), KaTeX (CDN) — no build step.
+
+## Layout note (deviation from Spec §6 / plan paths)
+
+Per owner directive (`2219a4a`), the backend uses a **layered layout** instead
+of the plan's `app/`-package layout:
+
+| Plan path | Actual path |
+|---|---|
+| `demo/backend/app/main.py` | `demo/backend/app.py` |
+| `demo/backend/app/config.py` | `demo/backend/config.py` |
+| `demo/backend/app/api/documents.py` | `demo/backend/controller/documents_controller.py` |
+| `demo/backend/app/api/tutor.py` | `demo/backend/controller/tutor_controller.py` |
+| `demo/backend/app/services/X.py` | `demo/backend/service/X.py` |
+| `demo/backend/app/data/uploads/…` | `demo/backend/data/uploads/…` |
+
+Models live in `demo/backend/models/`. Everything else matches the plan.
+
+## Run it
+
+```powershell
+# 1. Environment (once) — Python 3.11+ (demo developed on 3.14)
+cd demo/backend
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -r requirements.txt
+
+# 2. Secrets — copy the example and paste YOUR OpenRouter key (never commit it)
+Copy-Item .env.example .env
+#   edit .env → set OPENROUTER_API_KEY (required for chat),
+#   FAST_MODEL / FAST_MODEL_FALLBACK already carry the intended demo models.
+#   .env is loaded automatically by config.py at import; shell-set variables win.
+
+# 3. Start the backend — it also serves the frontend on the same origin
+.\.venv\Scripts\python.exe -m uvicorn app:app --port 8000
+
+# 4. Open the workspace
+#   http://127.0.0.1:8000/
+```
+
+Upload a PDF or PNG/JPG/WebP (≤ 50 MB) → drag-select text → **Explain
+selection** → the answer streams into the tutor panel with KaTeX math; page
+`<` / `>` nav changes the ±1-page context window; `GET /api/usage` shows
+accumulated tokens and estimated cost.
+
+If `OPENROUTER_API_KEY` is empty, chat returns an SSE `error` event and the
+Retry button appears — paste the key and retry.
+
+### Frontend-only static server (optional)
+
+The frontend is served by the backend at `/` (mounted after the API routers).
+For pure-frontend iteration you can serve `demo/frontend` with any static
+server on another port — CORS is open in dev — but same-origin is the demo path.
+
+## Tests
+
+```powershell
+cd demo/backend
+.\.venv\Scripts\python.exe -m pytest tests -v
+```
+
+All LLM calls are mocked in tests (hermetic; SKILL.md §4). Suite covers:
+upload type detection (first bytes), encrypted/corrupt PDF rejection, unicode
+filenames, oversize cap, SSE delta/done/error shapes, model fallback retry,
+±1-page context window, history trim to 6 turns, usage/cost aggregation, and
+an E2E upload → ask → history smoke (`tests/test_e2e.py`).
+
+## API quick reference
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health` | liveness |
+| POST | `/api/documents/upload` | multipart `file` → `{document_id, doc_type, page_count, pages[]}` |
+| GET | `/api/documents/{id}/file` | original/normalized file |
+| POST | `/api/tutor/ask` | SSE stream: `delta` … `done` / `error` |
+| GET | `/api/usage` | `{requests, total_input_tokens, total_output_tokens, estimated_cost_usd}` |
+
+## Known demo deviations (expire after graduation)
+
+| Area | Spec | Demo |
+|---|---|---|
+| Storage | SQLite + SQLAlchemy | In-memory dict + filesystem uploads |
+| Sessions | Cookie/login sessions | One fixed demo session `demo` |
+| Scanned pages | Lazy OCR (§8.3) | Marked "no extractable text", answered with hint |
+| Voice / watcher / ink / math canvas / quiz / FTS5 search | Core features | Out of scope |
+| History store | SQLite | In-memory, process lifetime |
+| Backend layout | `app/` package (Spec §6) | Layered `controller/ service/ models/` (owner directive) |
+| PDF.js standard fonts / cMaps | full dist | Not vendored — PDFs with non-embedded standard fonts render with system fallbacks; text layer unaffected |
+| Zoom / pan / ink tools | Spec §4.1 | Not in demo — fit-width render + page nav only |
