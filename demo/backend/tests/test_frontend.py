@@ -63,3 +63,18 @@ def test_module_graph_loads():
             )
             for spec in _relative_specs(r.text):
                 queue.append(urljoin(url, spec))
+
+
+def test_voice_ui_wired():
+    """Voice (Spec §5.5, demo slice): mic button present, voice-controls.js
+    reachable through the module graph, and wired to the voice endpoints."""
+    client = TestClient(app.app)
+    index = client.get("/").text
+    assert 'id="mic-btn"' in index
+
+    js = client.get("/assets/js/voice-controls.js")
+    assert js.status_code == 200, "voice-controls.js missing"
+    assert "MediaRecorder" in js.text
+    api_js = client.get("/assets/js/api.js").text
+    assert "/api/voice/transcribe" in api_js
+    assert "/api/voice/speak" in api_js

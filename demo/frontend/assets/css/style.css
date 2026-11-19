@@ -184,6 +184,32 @@ body {
   background: #fff;
 }
 
+/* ---------- Voice controls (Spec §5.5, demo slice) ---------- */
+
+.mic-btn {
+  flex: 0 0 auto;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.45rem 0.65rem;
+}
+
+.mic-btn.recording {
+  background: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
+  animation: mic-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes mic-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
 #chat-input {
   flex: 1;
   padding: 8px 10px;

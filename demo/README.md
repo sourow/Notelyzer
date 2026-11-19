@@ -81,7 +81,17 @@ an E2E upload → ask → history smoke (`tests/test_e2e.py`).
 | POST | `/api/documents/upload` | multipart `file` → `{document_id, doc_type, page_count, pages[]}` |
 | GET | `/api/documents/{id}/file` | original/normalized file |
 | POST | `/api/tutor/ask` | SSE stream: `delta` … `done` / `error` |
+| POST | `/api/voice/transcribe` | multipart audio (webm/m4a/wav/…) → `{"text"}` |
+| POST | `/api/voice/speak` | `{"text"}` → mp3 audio bytes |
 | GET | `/api/usage` | `{requests, total_input_tokens, total_output_tokens, estimated_cost_usd}` |
+
+### Voice (2026-11-20)
+
+Mic button in the chat form: click to record, click again to stop → the
+transcript is asked through the normal chat flow → the finished answer is
+spoken aloud. Config: `STT_MODEL` (paid — needs the key's credit limit
+raised above $0) and `TTS_MODEL` (free tier) in `.env`. Errors are
+client-safe (no provider bodies; full detail in server logs).
 
 ## Known demo deviations (expire after graduation)
 
@@ -90,7 +100,8 @@ an E2E upload → ask → history smoke (`tests/test_e2e.py`).
 | Storage | SQLite + SQLAlchemy | In-memory dict + filesystem uploads |
 | Sessions | Cookie/login sessions | One fixed demo session `demo` |
 | Scanned pages | Lazy OCR (§8.3) | Marked "no extractable text", answered with hint |
-| Voice / watcher / ink / math canvas / quiz / FTS5 search | Core features | Out of scope |
+| Voice | Backend STT/TTS, push-to-talk + hands-free toggle, voice commands (§5.5) | Demo-grade mic toggle → transcribe → auto-ask → spoken answer; STT `openai/gpt-transcribe` (paid), TTS owner-chosen free model; no PTT/toggle modes, no check-math command, no Safari MP4 remux |
+| Watcher / ink / math canvas / quiz / FTS5 search | Core features | Out of scope |
 | History store | SQLite | In-memory, process lifetime |
 | Backend layout | `app/` package (Spec §6) | Layered `controller/ service/ models/` (owner directive) |
 | PDF.js standard fonts / cMaps | full dist | Not vendored — PDFs with non-embedded standard fonts render with system fallbacks; text layer unaffected |

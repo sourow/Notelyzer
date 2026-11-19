@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from controller.documents_controller import router as documents_router
 from controller.tutor_controller import router as tutor_router
+from controller.voice_controller import router as voice_router
 
 app = FastAPI(title="Notelyzer")
 
@@ -19,6 +20,7 @@ app.add_middleware(
 
 app.include_router(documents_router)
 app.include_router(tutor_router)
+app.include_router(voice_router)
 
 
 @app.get("/api/health")

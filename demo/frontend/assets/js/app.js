@@ -1,8 +1,10 @@
-/** App wiring (Task 4): upload → viewer. Chat arrives in tutor-chat.js (Task 5). */
+/** App wiring (Task 4): upload → viewer. Chat arrives in tutor-chat.js (Task 5),
+ *  voice controls in voice-controls.js (Spec §5.5 demo slice). */
 
 import { upload } from "./api.js";
 import { viewer } from "./document-viewer.js";
 import { chat } from "./tutor-chat.js";
+import "./voice-controls.js";
 
 const fileInput = document.getElementById("file-input");
 const uploadBtn = document.getElementById("upload-btn");

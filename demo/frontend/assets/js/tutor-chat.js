@@ -161,6 +161,7 @@ async function runAsk({ question, selection, page }) {
         history.push({ question, answer });
         if (history.length > 6) history = history.slice(-6);
         renderMath(textEl);
+        if (chat.onAnswerText) chat.onAnswerText(answer); // voice playback hook
         break;
       } else if (event.type === "error") {
         showError(textEl, event.message || "provider error");
@@ -177,13 +178,18 @@ async function runAsk({ question, selection, page }) {
 
 /** Public entry (plan Task 5): chat.ask(question, selection). */
 async function ask(question, selection = "") {
-  if (busy) return;
+  const trimmed = String(question || "").trim();
+  if (!trimmed) return;
   if (!documentId) {
     alert("Upload a document first.");
     return;
   }
-  const trimmed = String(question || "").trim();
-  if (!trimmed) return;
+  if (busy) {
+    // Visible prefill instead of a silent drop (voice/pill while busy).
+    input.value = trimmed;
+    input.focus();
+    return;
+  }
   await runAsk({
     question: trimmed,
     selection,
@@ -251,4 +257,6 @@ document.getElementById("workspace").addEventListener("mouseup", () => {
 
 showEmptyState();
 
-export const chat = { ask, setDocument };
+/** Voice hook (Spec §5.5 demo slice): voice-controls assigns a callback that
+ *  receives each finished answer's text for speech playback. */
+export const chat = { ask, setDocument, onAnswerText: null };
