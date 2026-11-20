@@ -74,10 +74,10 @@ def test_voice_ui_wired():
 
     js = client.get("/assets/js/voice-controls.js")
     assert js.status_code == 200, "voice-controls.js missing"
-    assert "MediaRecorder" in js.text
-    api_js = client.get("/assets/js/api.js").text
-    assert "/api/voice/transcribe" in api_js
-    assert "/api/voice/speak" in api_js
+    assert "enableMic" in js.text
+    live = client.get("/assets/js/live-session.js").text
+    assert "/api/voice/live-token" in live
+    assert "AudioWorkletNode" in live
 
 
 def test_watcher_ui_wired():
@@ -94,5 +94,5 @@ def test_watcher_ui_wired():
     js = client.get("/assets/js/watcher.js")
     assert js.status_code == 200, "watcher.js missing"
     assert "pointerdown" in js.text
-    assert "toBlob" in js.text  # composite crop generation
+    assert 'toDataURL("image/jpeg"' in js.text
     assert "getBoundingClientRect" in js.text  # coordinate rule (Spec §4.2)

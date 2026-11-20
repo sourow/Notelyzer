@@ -27,6 +27,8 @@ let docType = null; // "pdf" | "image"
 let pageCount = 0;
 let page = 0; // viewer.currentPage, 1-based
 let renderSeq = 0; // supersedes stale async renders on fast nav
+let pageReady = false;
+let documentInfo = null;
 let onPageChange = null; // callback(page) — app.js wires chat context
 let pageListeners = []; // additional page-change listeners (watcher.js)
 
@@ -103,6 +105,7 @@ async function renderImage(url) {
 }
 
 function updateNav() {
+  pageReady = true;
   pageLabel.textContent = pageCount > 0 ? `${page} / ${pageCount}` : "– / –";
   prevBtn.disabled = page <= 1;
   nextBtn.disabled = page >= pageCount;
@@ -119,6 +122,9 @@ async function openDocument(uploadResponse) {
     pdfDoc = null;
   }
   renderSeq++; // invalidate any in-flight render of the previous document
+  pageReady = false;
+  documentInfo = uploadResponse;
+  prevBtn.disabled = nextBtn.disabled = true;
   docType = type;
   pageCount = count;
   page = 1;
@@ -137,10 +143,13 @@ async function openDocument(uploadResponse) {
 }
 
 async function setPage(n) {
-  if (docType !== "pdf" || n < 1 || n > pageCount) return;
+  if (!pageReady || docType !== "pdf" || n < 1 || n > pageCount) return;
+  pageReady = false;
+  prevBtn.disabled = nextBtn.disabled = true;
   page = n;
+  const expectedSeq = renderSeq + 1;
   await renderPdfPage(n);
-  updateNav();
+  if (expectedSeq === renderSeq) updateNav();
 }
 
 prevBtn.addEventListener("click", () => setPage(page - 1));
@@ -158,6 +167,12 @@ function getSelectedText() {
 }
 
 export const viewer = {
+  get pageReady() { return pageReady; },
+  get pageContext() {
+    if (!documentInfo) return "";
+    const nearby = documentInfo.pages.slice(Math.max(0, page - 2), page + 1);
+    return [documentInfo.filename, ...nearby.map(p => "[Page " + p.page + "] " + p.text.slice(0, 16000))].join("\n");
+  },
   openDocument,
   setPage,
   nextPage: () => setPage(page + 1),

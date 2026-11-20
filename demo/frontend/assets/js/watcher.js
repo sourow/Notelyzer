@@ -110,8 +110,13 @@ function moveStroke(e) {
 
 function endStroke() {
   if (!active) return;
-  if (active.points.length > 1) strokes.push(active);
+  const completed = active.points.length > 1;
+  if (completed) strokes.push(active);
   active = null;
+  if (completed && watcher.isSharing?.()) {
+    const cluster = latestEligibleCluster();
+    if (cluster) watcher.onMarkChanged?.(describeCluster(cluster));
+  }
   scheduleDebounce();
 }
 
@@ -192,6 +197,11 @@ function cancelDebounce() {
 
 function fireCluster() {
   debounceTimer = null;
+  const cluster = latestEligibleCluster();
+  if (cluster) showPill(cluster);
+}
+
+function latestEligibleCluster() {
   if (!strokes.length) return;
   const last = strokes[strokes.length - 1];
   const cluster = clusterStrokes().find((c) => c.strokes.includes(last));
@@ -203,17 +213,21 @@ function fireCluster() {
   const hCss = (cluster.bounds.y1 - cluster.bounds.y0) * rect.height;
   if (Math.max(wCss, hCss) < MIN_MARK_CSS_PX) return;
 
-  showPill(cluster);
+  return cluster;
 }
 
 /* ---------- the mark pill (Spec §4.2.6) ---------- */
 
-function showPill(cluster) {
-  currentCluster = {
+function describeCluster(cluster) {
+  return {
     bounds: { ...cluster.bounds },
     tool: cluster.strokes[cluster.strokes.length - 1].tool,
     text: textUnderMark(cluster.bounds),
   };
+}
+
+function showPill(cluster) {
+  currentCluster = describeCluster(cluster);
   const rect = inkCanvas.getBoundingClientRect();
   const x = rect.left + ((cluster.bounds.x0 + cluster.bounds.x1) / 2) * rect.width;
   const y = rect.top + cluster.bounds.y0 * rect.height;
@@ -235,17 +249,11 @@ function hidePill() {
 /** Keep the pill clickable through the click that lands on it. */
 pill.addEventListener("mousedown", (e) => e.preventDefault());
 
-pill.addEventListener("click", async () => {
+pill.addEventListener("click", () => {
   const cluster = currentCluster;
   hidePill();
   if (!cluster) return;
-  const crop = await cropForBounds(cluster.bounds);
-  chat.askCrop({
-    question: "Explain this mark",
-    crop,
-    textUnderMark: cluster.text,
-    tool: cluster.tool,
-  });
+  chat.ask("Explain this mark", "", cluster);
 });
 
 /* ---------- text under a pen mark (Spec §4.2.8) ---------- */
@@ -276,7 +284,7 @@ function container() {
 
 /* ---------- composite crop (Spec §4.2.9) ---------- */
 
-async function cropForBounds(boundsNorm) {
+function imageForBounds(boundsNorm) {
   const doc = viewer.docCanvasEl;
   const f = cssToCanvas();
   const pad = Math.round(25 * f);
@@ -287,12 +295,15 @@ async function cropForBounds(boundsNorm) {
   const h = Math.max(1, Math.min(doc.height - y, Math.round(b.y1 - b.y0 + pad * 2)));
 
   const off = document.createElement("canvas");
-  off.width = w;
-  off.height = h;
+  const scale = Math.min(1, 1600 / Math.max(w, h));
+  off.width = Math.max(1, Math.round(w * scale));
+  off.height = Math.max(1, Math.round(h * scale));
   const ctx = off.getContext("2d");
-  ctx.drawImage(doc, x, y, w, h, 0, 0, w, h); // Layer 0: clean document
-  ctx.drawImage(inkCanvas, x, y, w, h, 0, 0, w, h); // Layer 1b: the ink
-  return new Promise((resolve) => off.toBlob(resolve, "image/png"));
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, off.width, off.height);
+  ctx.drawImage(doc, x, y, w, h, 0, 0, off.width, off.height);
+  ctx.drawImage(inkCanvas, x, y, w, h, 0, 0, off.width, off.height);
+  return { inlineData: { mimeType: "image/jpeg", data: off.toDataURL("image/jpeg", 0.85).split(",")[1] } };
 }
 
 /* ---------- voice context snapshot (Spec §4.2.10) ---------- */
@@ -330,15 +341,19 @@ viewer.onPageChanged(() => {
 });
 
 undoBtn.addEventListener("click", () => {
+  cancelDebounce();
   strokes.pop();
   redrawAll();
   hidePill();
+  watcher.onMarkChanged?.(contextSnapshot().mark);
 });
 
 clearBtn.addEventListener("click", () => {
+  cancelDebounce();
   strokes = [];
   redrawAll();
   hidePill();
+  watcher.onMarkChanged?.(null);
 });
 
 toolSelect.addEventListener("click", () => setTool("select"));
@@ -358,5 +373,7 @@ export function watcherDocumentOpened() {
 export const watcher = {
   setTool,
   contextSnapshot,
-  cropForBounds,
+  imageForBounds,
+  isSharing: null,
+  onMarkChanged: null,
 };

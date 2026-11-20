@@ -4,9 +4,9 @@ A trimmed, working proof of the Notelyzer core loop (Architecture v2.4,
 `../plan/AI_Study_Workspace_Project_Architecture.md`):
 
 > upload a document → see its pages → ask questions with page-anchored context →
-> receive streamed, grounded answers — with real token/cost data from `/api/usage`.
+> hear Gemini answer while you continue reading and marking the page.
 
-Backend: FastAPI + PyMuPDF + openai SDK → OpenRouter. Frontend: vanilla ES
+Backend: FastAPI + PyMuPDF + Gemini Live token issuance. Frontend: vanilla ES
 modules, PDF.js (vendored), KaTeX (CDN) — no build step.
 
 ## Layout note (deviation from Spec §6 / plan paths)
@@ -33,10 +33,8 @@ cd demo/backend
 python -m venv .venv
 .\.venv\Scripts\pip.exe install -r requirements.txt
 
-# 2. Secrets — copy the example and paste YOUR OpenRouter key (never commit it)
-Copy-Item .env.example .env
-#   edit .env → set OPENROUTER_API_KEY (required for chat),
-#   FAST_MODEL / FAST_MODEL_FALLBACK already carry the intended demo models.
+# 2. Set GEMINI_API_KEY in .env using a Google project with gemini-3.8-live access.
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 #   .env is loaded automatically by config.py at import; shell-set variables win.
 
 # 3. Start the backend — it also serves the frontend on the same origin
@@ -46,13 +44,11 @@ Copy-Item .env.example .env
 #   http://127.0.0.1:8000/
 ```
 
-Upload a PDF or PNG/JPG/WebP (≤ 50 MB) → drag-select text → **Explain
-selection** → the answer streams into the tutor panel with KaTeX math; page
-`<` / `>` nav changes the ±1-page context window; `GET /api/usage` shows
-accumulated tokens and estimated cost.
-
-If `OPENROUTER_API_KEY` is empty, chat returns an SSE `error` event and the
-Retry button appears — paste the key and retry.
+Upload a PDF or PNG/JPG/WebP (≤ 50 MB), click **Start call**, and allow
+microphone access. Select a passage or draw a mark, then ask what it means.
+Gemini speaks and the tutor panel displays the answer. **End call** releases
+the microphone. Typed questions can start a session with the microphone off.
+Use localhost or HTTPS for browser microphone and AudioWorklet support.
 
 ### Frontend-only static server (optional)
 
@@ -84,34 +80,18 @@ an E2E upload → ask → history smoke (`tests/test_e2e.py`).
 | POST | `/api/tutor/ask-crop` | multipart crop + metadata (pen mark) → same SSE stream via the vision model |
 | POST | `/api/voice/transcribe` | multipart audio (webm/m4a/wav/…) → `{"text"}` |
 | POST | `/api/voice/speak` | `{"text"}` → mp3 audio bytes |
+| POST | `/api/voice/live-token` | one-use Gemini Live credential for the browser demo |
 | GET | `/api/usage` | `{requests, total_input_tokens, total_output_tokens, estimated_cost_usd}` |
 
-### Voice (2026-11-20)
+### Live session
 
-Mic button in the chat form: click to record, click again to stop → the
-transcript is asked through the normal chat flow → the finished answer is
-spoken aloud. Config: `STT_MODEL` (paid — needs the key's credit limit
-raised above $0) and `TTS_MODEL` (free tier) in `.env`. Errors are
-client-safe (no provider bodies; full detail in server logs).
-
-**Gemini TTS (Google origin source):** set `TTS_PROVIDER=gemini` +
-`GEMINI_API_KEY` (https://aistudio.google.com/apikey — billed by Google,
-not OpenRouter) to speak via `gemini-3.8-flash-lite-tts` with its own key;
-returns WAV, voice selectable via `GEMINI_TTS_VOICE` (30 prebuilt studio
-voices; Bangla supported natively). STT is unaffected.
-
-### Live Watcher (2026-11-20, Spec §4.2 demo slice)
-
-Pen and highlighter over the page: pick a tool in the toolbar, draw — after
-~1.5 s idle (1.0 s highlighter) an **Explain mark** pill appears over the
-stroke cluster. Tap it → the composite crop (document + ink) plus the text
-under the mark goes to the free vision model (`VISION_MODEL` in `.env`) →
-the answer streams and is **spoken sentence-by-sentence while it streams**.
-Voice questions automatically attach the recent mark or the current text
-selection (§4.2.10). Undo/clear in the toolbar; ink resets on page change.
-
-Free-tier rate limits apply to vision + TTS calls: 20 req/min, 50 req/day
-(1,000/day once the account has held $10 in credits).
+The browser connects directly to Gemini with a short-lived token. It sends
+the rendered page, nearby extracted text, changed selections, and finished
+pen/highlighter marks as context. A spoken or typed question, including an
+Explain pill click, requests an answer. Gemini detects pauses and interruptions.
+Changing pages updates context in the same call. Opening another document ends it.
+The legacy tutor and voice HTTP routes remain available to API callers.
+`/api/usage` reports the legacy tutor requests only.
 
 ## Known demo deviations (expire after graduation)
 
@@ -119,9 +99,9 @@ Free-tier rate limits apply to vision + TTS calls: 20 req/min, 50 req/day
 |---|---|---|
 | Storage | SQLite + SQLAlchemy | In-memory dict + filesystem uploads |
 | Sessions | Cookie/login sessions | One fixed demo session `demo` |
-| Scanned pages | Lazy OCR (§8.3) | Marked "no extractable text", answered with hint |
-| Voice | Backend STT/TTS, push-to-talk + hands-free toggle, voice commands (§5.5) | Demo-grade mic toggle → transcribe → auto-ask → spoken answer; STT `openai/gpt-transcribe` (paid), TTS owner-chosen free model; no PTT/toggle modes, no check-math command, no Safari MP4 remux |
-| Watcher | Full §4.2: 4 canvases, eraser, zoom-aware pills, OCR, stroke persistence | Demo slice: one ink canvas (pen + translucent highlighter), undo/clear, cluster + idle pill, composite crop → free vision model, voice snapshots; no eraser/zoom/OCR/persistence |
+| Scanned pages | Lazy OCR (§8.3) | Rendered page image shared with Gemini |
+| Voice | Backend STT/TTS and voice commands (§5.5) | One Gemini Live session with automatic turn detection and interruption |
+| Watcher | Full §4.2 | One ink canvas, undo/clear, clustered marks, selection sharing and optional Explain pills |
 | Math canvas / quiz / FTS5 search | Core features | Out of scope |
 | History store | SQLite | In-memory, process lifetime |
 | Backend layout | `app/` package (Spec §6) | Layered `controller/ service/ models/` (owner directive) |

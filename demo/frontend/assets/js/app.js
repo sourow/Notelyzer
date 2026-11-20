@@ -6,7 +6,7 @@ import { upload } from "./api.js";
 import { viewer } from "./document-viewer.js";
 import { chat } from "./tutor-chat.js";
 import { watcherDocumentOpened } from "./watcher.js";
-import "./voice-controls.js";
+import { closeDocumentSession } from "./voice-controls.js";
 
 const fileInput = document.getElementById("file-input");
 const uploadBtn = document.getElementById("upload-btn");
@@ -27,6 +27,7 @@ async function handleUpload(file) {
   uploadBtn.textContent = "Uploading…";
   try {
     const response = await upload(file);
+    closeDocumentSession();
     docTitle.textContent = response.filename;
     tutorContext.textContent = `Active context: page 1 of ${response.page_count}`;
     await viewer.openDocument(response);
