@@ -5,7 +5,10 @@ surface from chat completions (Spec §3.1). Same base URL and API key as
 chat. Provider bodies are logged server-side only; callers raise
 :class:`VoiceProviderError` whose message is safe to show the client
 (same rule as ai_service.client_error_message, commit b506292).
-"""
+
+TTS provider dispatch: ``TTS_PROVIDER=gemini`` routes text-to-speech to
+Google's origin source (``service.gemini_voice``, its own GEMINI_API_KEY)
+instead of OpenRouter; STT always stays on OpenRouter."""
 from __future__ import annotations
 
 import logging
@@ -82,7 +85,16 @@ def transcribe(audio: bytes, content_type: str) -> str:
 
 
 def speak(text: str) -> bytes:
-    """Synthesize speech via POST /audio/speech; returns audio bytes (mp3)."""
+    """Synthesize speech; returns audio bytes (mp3 via OpenRouter, WAV via
+    Gemini — see :func:`speak_media_type`)."""
+    if settings.TTS_PROVIDER == "gemini":
+        from service import gemini_voice
+
+        try:
+            return gemini_voice.speak(text)
+        except gemini_voice.GeminiVoiceError as exc:
+            # One client-safe error type leaves the service layer.
+            raise VoiceProviderError(str(exc)) from exc
     payload: dict = {
         "model": settings.TTS_MODEL,
         "input": text,
@@ -108,3 +120,8 @@ def speak(text: str) -> bytes:
         logger.warning("voice speak returned an empty audio body")
         raise VoiceProviderError("Text-to-speech returned no audio - try again.")
     return resp.content
+
+
+def speak_media_type() -> str:
+    """MIME type of :func:`speak` output for the current TTS_PROVIDER."""
+    return "audio/wav" if settings.TTS_PROVIDER == "gemini" else "audio/mpeg"

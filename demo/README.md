@@ -94,6 +94,12 @@ spoken aloud. Config: `STT_MODEL` (paid — needs the key's credit limit
 raised above $0) and `TTS_MODEL` (free tier) in `.env`. Errors are
 client-safe (no provider bodies; full detail in server logs).
 
+**Gemini TTS (Google origin source):** set `TTS_PROVIDER=gemini` +
+`GEMINI_API_KEY` (https://aistudio.google.com/apikey — billed by Google,
+not OpenRouter) to speak via `gemini-3.8-flash-lite-tts` with its own key;
+returns WAV, voice selectable via `GEMINI_TTS_VOICE` (30 prebuilt studio
+voices; Bangla supported natively). STT is unaffected.
+
 ### Live Watcher (2026-11-20, Spec §4.2 demo slice)
 
 Pen and highlighter over the page: pick a tool in the toolbar, draw — after

@@ -41,7 +41,13 @@ def transcribe(file: UploadFile = File(...)) -> dict:
 
 @router.post("/api/voice/speak")
 def speak(req: SpeakRequest) -> Response:
-    if not settings.TTS_MODEL:
+    if settings.TTS_PROVIDER == "gemini":
+        if not settings.GEMINI_API_KEY:
+            raise HTTPException(
+                status_code=503,
+                detail="Voice is not configured (GEMINI_API_KEY is unset)",
+            )
+    elif not settings.TTS_MODEL:
         raise HTTPException(
             status_code=503, detail="Voice is not configured (TTS_MODEL is unset)"
         )
@@ -49,4 +55,4 @@ def speak(req: SpeakRequest) -> Response:
         audio = voice_service.speak(req.text)
     except voice_service.VoiceProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    return Response(content=audio, media_type="audio/mpeg")
+    return Response(content=audio, media_type=voice_service.speak_media_type())

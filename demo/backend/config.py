@@ -51,6 +51,12 @@ class Settings:
     TTS_MODEL: str = _env("TTS_MODEL", "")
     TTS_VOICE: str = _env("TTS_VOICE", "")
     VISION_MODEL: str = _env("VISION_MODEL", "")
+    # Voice TTS provider: "openrouter" (default) or "gemini" (Google origin
+    # source, gemini-3.8 TTS with its own GEMINI_API_KEY).
+    TTS_PROVIDER: str = _env("TTS_PROVIDER", "openrouter")
+    GEMINI_API_KEY: str = _env("GEMINI_API_KEY", "")
+    GEMINI_TTS_MODEL: str = _env("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")
+    GEMINI_TTS_VOICE: str = _env("GEMINI_TTS_VOICE", "Kore")
     HISTORY_TURNS: int = int(_env("HISTORY_TURNS", "6"))
     MAX_UPLOAD_MB: int = int(_env("MAX_UPLOAD_MB", "50"))
     PRICE_IN_PER_M: float = float(_env("PRICE_IN_PER_M", "0.50"))
