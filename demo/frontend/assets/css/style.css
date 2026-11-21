@@ -161,6 +161,13 @@ body {
 /* .textLayer styling comes from the vendored pdf_viewer.css; the container
    carries the --scale-factor variable the text layer requires. */
 
+/* Allow native long-press selection and selection handles on mobile PDFs. */
+.textLayer,
+.textLayer :is(span, br) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* ---------- Tutor panel ---------- */
 
 .tutor-panel {

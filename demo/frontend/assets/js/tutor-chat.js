@@ -71,7 +71,8 @@ document.getElementById("chat-form").addEventListener("submit", async event => {
   if (!await ask(question, viewer.getSelection()) && !input.value) input.value = question;
 });
 
-pill.addEventListener("mousedown", event => event.preventDefault());
+// Keep the PDF selection when a finger or stylus taps the action.
+pill.addEventListener("pointerdown", event => event.preventDefault());
 pill.addEventListener("click", () => {
   const selection = viewer.getSelection();
   pill.hidden = true;

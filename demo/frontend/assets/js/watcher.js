@@ -40,6 +40,7 @@ let currentCluster = null; // {bounds, text, tool} for the visible pill
 /* ---------- tool switching (Spec §4.1) ---------- */
 
 function setTool(next) {
+  cancelStroke();
   tool = next;
   // Layer 1b is the single event target in ink tools; select mode lets
   // clicks fall through to the PDF text layer below.
@@ -81,11 +82,13 @@ function normBoundsToCanvasPx(b) {
 
 function startStroke(e) {
   if (tool === "select") return;
-  if (e.pointerType === "touch") return; // palm rejection (Spec §7.2)
+  // Accept a finger, mouse or stylus, but never mix simultaneous pointers.
+  if (active || e.isPrimary === false || e.button !== 0) return;
   e.preventDefault();
   inkCanvas.setPointerCapture(e.pointerId);
   const p = toNorm(e);
   active = {
+    pointerId: e.pointerId,
     tool,
     points: [p],
     bounds: { x0: p.x, y0: p.y, x1: p.x, y1: p.y },
@@ -95,7 +98,7 @@ function startStroke(e) {
 }
 
 function moveStroke(e) {
-  if (!active) return;
+  if (!active || e.pointerId !== active.pointerId) return;
   const p = toNorm(e);
   const prev = active.points[active.points.length - 1];
   active.points.push(p);
@@ -108,16 +111,33 @@ function moveStroke(e) {
   drawSegment(prev, p, active.tool);
 }
 
-function endStroke() {
-  if (!active) return;
+function endStroke(e) {
+  if (!active || e.pointerId !== active.pointerId) return;
+  const last = active.points[active.points.length - 1];
+  const end = toNorm(e);
+  if (last.x !== end.x || last.y !== end.y) moveStroke(e);
+  const pointerId = active.pointerId;
   const completed = active.points.length > 1;
   if (completed) strokes.push(active);
   active = null;
+  releasePointer(pointerId);
   if (completed && watcher.isSharing?.()) {
     const cluster = latestEligibleCluster();
     if (cluster) watcher.onMarkChanged?.(describeCluster(cluster));
   }
   scheduleDebounce();
+}
+
+function releasePointer(pointerId) {
+  if (inkCanvas.hasPointerCapture(pointerId)) inkCanvas.releasePointerCapture(pointerId);
+}
+
+function cancelStroke(e) {
+  if (!active || (e && e.pointerId !== active.pointerId)) return;
+  const pointerId = active.pointerId;
+  active = null;
+  releasePointer(pointerId);
+  redrawAll();
 }
 
 function drawSegment(a, b, inkTool) {
@@ -333,14 +353,15 @@ function contextSnapshot() {
 /* ---------- page lifecycle + buttons ---------- */
 
 viewer.onPageChanged(() => {
+  cancelStroke();
   strokes = [];
-  active = null;
   cancelDebounce();
   hidePill();
   inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
 });
 
 undoBtn.addEventListener("click", () => {
+  cancelStroke();
   cancelDebounce();
   strokes.pop();
   redrawAll();
@@ -349,6 +370,7 @@ undoBtn.addEventListener("click", () => {
 });
 
 clearBtn.addEventListener("click", () => {
+  cancelStroke();
   cancelDebounce();
   strokes = [];
   redrawAll();
@@ -363,7 +385,8 @@ toolHighlighter.addEventListener("click", () => setTool("highlighter"));
 inkCanvas.addEventListener("pointerdown", startStroke);
 inkCanvas.addEventListener("pointermove", moveStroke);
 inkCanvas.addEventListener("pointerup", endStroke);
-inkCanvas.addEventListener("pointercancel", endStroke);
+inkCanvas.addEventListener("pointercancel", cancelStroke);
+inkCanvas.addEventListener("lostpointercapture", cancelStroke);
 
 /** Toolbar becomes visible with the first document (app.js). */
 export function watcherDocumentOpened() {
