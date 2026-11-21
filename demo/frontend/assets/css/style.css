@@ -342,3 +342,40 @@ body {
 .selection-pill:hover {
   background: #f0f0f6;
 }
+
+@media (max-width: 900px) {
+  body { height: 100dvh; }
+
+  .toolbar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 6px 8px;
+  }
+
+  .doc-title { flex: 1 1 5rem; min-width: 0; }
+  .page-nav, .tool-nav { margin-left: 0; gap: 3px; }
+  .page-label { min-width: 3rem; }
+  .toolbar .btn { min-height: 34px; padding: 5px 8px; }
+  .tool-nav[hidden] { display: none; }
+
+  .workspace-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(min(9rem, 50%), 1fr);
+  }
+
+  .workspace { justify-content: flex-start; min-height: 0; padding: 8px; }
+  .workspace-hint { margin: auto; text-align: center; }
+  /* An already-rendered page stays scrollable from its left edge after rotation. */
+  .page-container { flex: none; margin-inline: auto; }
+
+  .tutor-panel { min-width: 0; border-left: 0; border-top: 1px solid var(--border); }
+  .tutor-header { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; }
+  .tutor-context { margin: 0; }
+  #live-status { padding-inline: 8px; }
+  #live-status:empty { display: none; }
+  .chat-messages { padding: 4px 8px; }
+  .chat-empty { margin: auto; }
+  .chat-form { gap: 6px; padding: 6px 8px max(6px, env(safe-area-inset-bottom)); }
+  #chat-input { min-width: 0; }
+}
