@@ -168,6 +168,8 @@ body {
   user-select: text;
 }
 
+.tutor-collapse { display: none; }
+
 /* ---------- Tutor panel ---------- */
 
 .tutor-panel {
@@ -379,6 +381,19 @@ body {
   .tutor-panel { min-width: 0; border-left: 0; border-top: 1px solid var(--border); }
   .tutor-header { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; }
   .tutor-context { margin: 0; }
+  .tutor-collapse {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    margin-left: auto;
+    padding: 2px 6px;
+    min-width: 32px;
+    min-height: 24px;
+  }
+  .tutor-collapse[aria-expanded="false"] svg { transform: rotate(180deg); }
+  .workspace-layout.chat-collapsed { grid-template-rows: minmax(0, 1fr) auto; }
+  .chat-collapsed .chat-messages { display: none; }
   #live-status { padding-inline: 8px; }
   #live-status:empty { display: none; }
   .chat-messages { padding: 4px 8px; }

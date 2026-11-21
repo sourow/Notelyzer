@@ -15,6 +15,9 @@ function harness(module) {
     if (!elements.has(id)) elements.set(id, {
       style: { width: "300px" }, width: 600, height: 800,
       hidden: true, listeners: {}, classList: { toggle() {} },
+      attributes: { "aria-expanded": "true" },
+      getAttribute(name) { return this.attributes[name]; },
+      setAttribute(name, value) { this.attributes[name] = value; },
       addEventListener(type, fn) { this.listeners[type] = fn; },
       getContext: () => ctx,
       getBoundingClientRect: () => ({ left: 10, top: 20, width: 300, height: 400 }),
@@ -31,7 +34,7 @@ function harness(module) {
     getSelection: () => selected,
   };
   const document = {
-    getElementById: element, addEventListener() {}, createElement: () => element("created"),
+    getElementById: element, querySelector: element, addEventListener() {}, createElement: () => element("created"),
   };
   const sandbox = vm.createContext({
     document, viewer, chat: {}, window: {},
