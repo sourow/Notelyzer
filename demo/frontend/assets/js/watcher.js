@@ -5,11 +5,11 @@
  *  canvas pixels via getBoundingClientRect (the §4.2 one-coordinate rule).
  *
  *  Demo simplifications (expire at graduation): one ink canvas (highlighter
- *  = translucent stroke), no eraser, no zoom/pan, no OCR — scanned pages
+ *  = translucent stroke), no eraser, no OCR — scanned pages
  *  send the crop with empty text_under_mark. */
 
-import { viewer } from "./document-viewer.js";
-import { chat } from "./tutor-chat.js";
+import { viewer } from "./document-viewer.js?v=20261123-document-zoom";
+import { chat } from "./tutor-chat.js?v=20261123-document-zoom";
 
 const inkCanvas = document.getElementById("ink-canvas");
 const inkCtx = inkCanvas.getContext("2d");
@@ -18,12 +18,11 @@ const toolSelect = document.getElementById("tool-select");
 const toolPen = document.getElementById("tool-pen");
 const toolHighlighter = document.getElementById("tool-highlighter");
 const undoBtn = document.getElementById("ink-undo");
-const clearBtn = document.getElementById("ink-clear");
 const toolNav = document.getElementById("tool-nav");
 
 const INK_STYLE = {
   pen: { color: "#1a73e8", widthCss: 2.5, alpha: 1 },
-  highlighter: { color: "#f6c344", widthCss: 16, alpha: 0.4 },
+  highlighter: { color: "#ffe066", widthCss: 16, alpha: 0.22 },
 };
 const DEBOUNCE_MS = { pen: 1500, highlighter: 1000 };
 const GAP_CSS_PX = 60; // cluster join distance (Spec §4.2.3)
@@ -40,6 +39,7 @@ let currentCluster = null; // {bounds, text, tool} for the visible pill
 /* ---------- tool switching (Spec §4.1) ---------- */
 
 function setTool(next) {
+  cancelStroke();
   tool = next;
   // Layer 1b is the single event target in ink tools; select mode lets
   // clicks fall through to the PDF text layer below.
@@ -80,12 +80,14 @@ function normBoundsToCanvasPx(b) {
 /* ---------- stroke capture (Spec §4.2.1-2) ---------- */
 
 function startStroke(e) {
-  if (tool === "select") return;
-  if (e.pointerType === "touch") return; // palm rejection (Spec §7.2)
+  if (tool === "select" || viewer.isPinching) return;
+  // Accept a finger, mouse or stylus, but never mix simultaneous pointers.
+  if (active || e.isPrimary === false || e.button !== 0) return;
   e.preventDefault();
   inkCanvas.setPointerCapture(e.pointerId);
   const p = toNorm(e);
   active = {
+    pointerId: e.pointerId,
     tool,
     points: [p],
     bounds: { x0: p.x, y0: p.y, x1: p.x, y1: p.y },
@@ -95,7 +97,7 @@ function startStroke(e) {
 }
 
 function moveStroke(e) {
-  if (!active) return;
+  if (!active || e.pointerId !== active.pointerId) return;
   const p = toNorm(e);
   const prev = active.points[active.points.length - 1];
   active.points.push(p);
@@ -105,19 +107,37 @@ function moveStroke(e) {
     x1: Math.max(active.bounds.x1, p.x),
     y1: Math.max(active.bounds.y1, p.y),
   };
-  drawSegment(prev, p, active.tool);
+  if (active.tool === "highlighter") redrawAll();
+  else drawSegment(prev, p, active.tool);
 }
 
-function endStroke() {
-  if (!active) return;
+function endStroke(e) {
+  if (!active || e.pointerId !== active.pointerId) return;
+  const last = active.points[active.points.length - 1];
+  const end = toNorm(e);
+  if (last.x !== end.x || last.y !== end.y) moveStroke(e);
+  const pointerId = active.pointerId;
   const completed = active.points.length > 1;
   if (completed) strokes.push(active);
   active = null;
+  releasePointer(pointerId);
   if (completed && watcher.isSharing?.()) {
     const cluster = latestEligibleCluster();
     if (cluster) watcher.onMarkChanged?.(describeCluster(cluster));
   }
   scheduleDebounce();
+}
+
+function releasePointer(pointerId) {
+  if (inkCanvas.hasPointerCapture(pointerId)) inkCanvas.releasePointerCapture(pointerId);
+}
+
+function cancelStroke(e) {
+  if (!active || (e && e.pointerId !== active.pointerId)) return;
+  const pointerId = active.pointerId;
+  active = null;
+  releasePointer(pointerId);
+  redrawAll();
 }
 
 function drawSegment(a, b, inkTool) {
@@ -136,13 +156,28 @@ function drawSegment(a, b, inkTool) {
   inkCtx.restore();
 }
 
+function drawStroke(stroke) {
+  if (stroke.points.length < 2) return;
+  const style = INK_STYLE[stroke.tool];
+  inkCtx.save();
+  inkCtx.globalAlpha = style.alpha;
+  inkCtx.strokeStyle = style.color;
+  inkCtx.lineWidth = style.widthCss * cssToCanvas();
+  inkCtx.lineCap = "round";
+  inkCtx.lineJoin = "round";
+  inkCtx.beginPath();
+  const [first, ...rest] = stroke.points;
+  inkCtx.moveTo(first.x * inkCanvas.width, first.y * inkCanvas.height);
+  for (const p of rest) inkCtx.lineTo(p.x * inkCanvas.width, p.y * inkCanvas.height);
+  inkCtx.stroke();
+  inkCtx.restore();
+}
+
 function redrawAll() {
   inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
-  for (const stroke of strokes) {
-    for (let i = 1; i < stroke.points.length; i++) {
-      drawSegment(stroke.points[i - 1], stroke.points[i], stroke.tool);
-    }
-  }
+  for (const stroke of strokes) drawStroke(stroke);
+  // Paint a highlight once per stroke, so segment joins cannot turn opaque.
+  if (active?.tool === "highlighter") drawStroke(active);
 }
 
 /* ---------- clustering + idle detection (Spec §4.2.3-4) ---------- */
@@ -332,28 +367,31 @@ function contextSnapshot() {
 
 /* ---------- page lifecycle + buttons ---------- */
 
+viewer.onZoomChanged(() => {
+  cancelStroke();
+  cancelDebounce();
+  hidePill();
+});
+
 viewer.onPageChanged(() => {
+  cancelStroke();
+  if (!viewer.pageReady) {
+    setTool("select");
+    toolNav.hidden = true;
+  }
   strokes = [];
-  active = null;
   cancelDebounce();
   hidePill();
   inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
 });
 
 undoBtn.addEventListener("click", () => {
+  cancelStroke();
   cancelDebounce();
   strokes.pop();
   redrawAll();
   hidePill();
   watcher.onMarkChanged?.(contextSnapshot().mark);
-});
-
-clearBtn.addEventListener("click", () => {
-  cancelDebounce();
-  strokes = [];
-  redrawAll();
-  hidePill();
-  watcher.onMarkChanged?.(null);
 });
 
 toolSelect.addEventListener("click", () => setTool("select"));
@@ -363,7 +401,8 @@ toolHighlighter.addEventListener("click", () => setTool("highlighter"));
 inkCanvas.addEventListener("pointerdown", startStroke);
 inkCanvas.addEventListener("pointermove", moveStroke);
 inkCanvas.addEventListener("pointerup", endStroke);
-inkCanvas.addEventListener("pointercancel", endStroke);
+inkCanvas.addEventListener("pointercancel", cancelStroke);
+inkCanvas.addEventListener("lostpointercapture", cancelStroke);
 
 /** Toolbar becomes visible with the first document (app.js). */
 export function watcherDocumentOpened() {

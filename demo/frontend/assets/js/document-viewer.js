@@ -13,6 +13,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
 
 const workspace = document.getElementById("workspace");
 const container = document.getElementById("page-container");
+const pageViewport = document.getElementById("page-viewport");
 const canvas = document.getElementById("doc-canvas");
 const canvasCtx = canvas.getContext("2d");
 const inkCanvas = document.getElementById("ink-canvas");
@@ -22,6 +23,56 @@ const pageLabel = document.getElementById("page-label");
 const prevBtn = document.getElementById("prev-page");
 const nextBtn = document.getElementById("next-page");
 
+/* Touch browsers do not consistently start native selection on PDF.js spans.
+ * Select by dragging on text; blank page space keeps normal touch scrolling. */
+let touchSelection = null;
+
+function textPositionAt(x, y) {
+  const position = document.caretPositionFromPoint?.(x, y);
+  const range = position ? null : document.caretRangeFromPoint?.(x, y);
+  const node = position?.offsetNode || range?.startContainer;
+  const offset = position ? position.offset : range?.startOffset;
+  if (!node || node.nodeType !== Node.TEXT_NODE || !textLayerEl.contains(node)) return null;
+  return { node, offset };
+}
+
+function moveTouchSelection(event) {
+  if (!touchSelection || event.pointerId !== touchSelection.pointerId) return;
+  const position = textPositionAt(event.clientX, event.clientY);
+  if (!position) return;
+  event.preventDefault();
+  window.getSelection()?.setBaseAndExtent(
+    touchSelection.node, touchSelection.offset, position.node, position.offset
+  );
+}
+
+function endTouchSelection(event) {
+  if (!touchSelection || (event && event.pointerId !== touchSelection.pointerId)) return;
+  const pointerId = touchSelection.pointerId;
+  touchSelection = null;
+  if (textLayerEl.hasPointerCapture(pointerId)) textLayerEl.releasePointerCapture(pointerId);
+}
+
+textLayerEl.addEventListener("pointerdown", event => {
+  if (pinch || !pageReady || event.pointerType !== "touch" || event.isPrimary === false || touchSelection) return;
+  if (!event.target.closest("span:not([role='img'])")) return;
+  const position = textPositionAt(event.clientX, event.clientY);
+  if (!position) return;
+  event.preventDefault();
+  touchSelection = { ...position, pointerId: event.pointerId };
+  window.getSelection()?.collapse(position.node, position.offset);
+  textLayerEl.setPointerCapture(event.pointerId);
+});
+textLayerEl.addEventListener("pointermove", moveTouchSelection);
+textLayerEl.addEventListener("pointerup", event => {
+  moveTouchSelection(event);
+  endTouchSelection(event);
+});
+textLayerEl.addEventListener("pointercancel", endTouchSelection);
+textLayerEl.addEventListener("lostpointercapture", endTouchSelection);
+
+let pdfLoadingTask = null;
+let textLayerTask = null;
 let pdfDoc = null; // pdfjsLib.PDFDocumentProxy while a PDF is open
 let docType = null; // "pdf" | "image"
 let pageCount = 0;
@@ -32,6 +83,99 @@ let documentInfo = null;
 let onPageChange = null; // callback(page) — app.js wires chat context
 let pageListeners = []; // additional page-change listeners (watcher.js)
 
+/* Zoom the complete page stack without resizing/wiping the annotation canvas. */
+let zoom = 1;
+let pinch = null;
+let safariGestureZoom = null;
+const zoomListeners = [];
+
+function syncZoomSize() {
+  container.style.width = canvas.style.width;
+  container.style.height = canvas.style.height;
+  pageViewport.style.width = (parseFloat(canvas.style.width) || canvas.width) * zoom + "px";
+  pageViewport.style.height = (parseFloat(canvas.style.height) || canvas.height) * zoom + "px";
+  container.style.transform = "scale(" + zoom + ")";
+}
+
+function setZoom(value, clientX, clientY) {
+  if (!pageReady || !Number.isFinite(value)) return;
+  const next = Math.min(4, Math.max(0.5, value));
+  if (next === zoom) return;
+  const before = container.getBoundingClientRect();
+  const x = (clientX - before.left) / zoom;
+  const y = (clientY - before.top) / zoom;
+  endTouchSelection();
+  zoom = next;
+  syncZoomSize();
+  const after = container.getBoundingClientRect();
+  workspace.scrollLeft += after.left + x * zoom - clientX;
+  workspace.scrollTop += after.top + y * zoom - clientY;
+  for (const cb of zoomListeners) cb(zoom);
+}
+
+function resetZoom() {
+  pinch = null;
+  safariGestureZoom = null;
+  zoom = 1;
+  syncZoomSize();
+}
+
+workspace.addEventListener("wheel", event => {
+  if (!pageReady || !(event.ctrlKey || event.metaKey) || !container.contains(event.target)) return;
+  event.preventDefault();
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? workspace.clientHeight : 1;
+  setZoom(zoom * Math.exp(-event.deltaY * unit * 0.002), event.clientX, event.clientY);
+}, { passive: false });
+
+function touchPair(touches) {
+  const a = touches[0], b = touches[1];
+  return { distance: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
+    x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+}
+
+workspace.addEventListener("touchstart", event => {
+  if (!pageReady || event.touches.length !== 2) return;
+  if (!Array.from(event.touches).every(touch => container.contains(touch.target))) return;
+  event.preventDefault();
+  const pair = touchPair(event.touches);
+  pinch = { distance: Math.max(1, pair.distance), zoom };
+  endTouchSelection();
+  for (const cb of zoomListeners) cb(zoom);
+}, { passive: false, capture: true });
+
+workspace.addEventListener("touchmove", event => {
+  if (!pinch) return;
+  event.preventDefault();
+  if (event.touches.length !== 2) return;
+  const pair = touchPair(event.touches);
+  setZoom(pinch.zoom * pair.distance / pinch.distance, pair.x, pair.y);
+}, { passive: false, capture: true });
+
+function endPinch(event) {
+  if (!pinch) return;
+  event.preventDefault();
+  if (!event.touches.length) pinch = null;
+}
+workspace.addEventListener("touchend", endPinch, { passive: false, capture: true });
+workspace.addEventListener("touchcancel", endPinch, { passive: false, capture: true });
+
+// Safari trackpads also emit gesture events rather than Ctrl+wheel.
+workspace.addEventListener("gesturestart", event => {
+  if (!pageReady || !container.contains(event.target)) return;
+  event.preventDefault();
+  safariGestureZoom = zoom;
+}, { passive: false });
+workspace.addEventListener("gesturechange", event => {
+  if (safariGestureZoom === null) return;
+  event.preventDefault();
+  if (!pinch) setZoom(safariGestureZoom * event.scale, event.clientX, event.clientY);
+}, { passive: false });
+workspace.addEventListener("gestureend", event => {
+  if (safariGestureZoom === null) return;
+  event.preventDefault();
+  safariGestureZoom = null;
+}, { passive: false });
+
 /** Keep the ink layer (Layer 1b, Spec §2) pixel-aligned with Layer 0.
  *  Resizing also wipes it — strokes are redrawn from the store by watcher. */
 function syncInkCanvas() {
@@ -39,6 +183,7 @@ function syncInkCanvas() {
   inkCanvas.height = canvas.height;
   inkCanvas.style.width = canvas.style.width;
   inkCanvas.style.height = canvas.style.height;
+  syncZoomSize();
 }
 
 /** Fit-width CSS scale for a page proxy, clamped to keep huge pages sane. */
@@ -52,6 +197,7 @@ function fitScale(pageProxy) {
 async function renderPdfPage(n) {
   const seq = ++renderSeq;
   const pageProxy = await pdfDoc.getPage(n);
+  if (seq !== renderSeq) return;
 
   const cssViewport = pageProxy.getViewport({ scale: fitScale(pageProxy) });
   const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
@@ -72,7 +218,7 @@ async function renderPdfPage(n) {
   syncInkCanvas();
   textLayerEl.replaceChildren();
   textLayerEl.className = "textLayer";
-  const textLayer = new pdfjsLib.TextLayer({
+  const textLayer = textLayerTask = new pdfjsLib.TextLayer({
     textContentSource: pageProxy.streamTextContent(),
     container: textLayerEl,
     viewport: cssViewport,
@@ -105,6 +251,7 @@ async function renderImage(url) {
 }
 
 function updateNav() {
+  endTouchSelection();
   pageReady = true;
   pageLabel.textContent = pageCount > 0 ? `${page} / ${pageCount}` : "– / –";
   prevBtn.disabled = page <= 1;
@@ -129,17 +276,56 @@ async function openDocument(uploadResponse) {
   pageCount = count;
   page = 1;
 
+  resetZoom();
+  workspace.scrollTop = workspace.scrollLeft = 0;
   hint.hidden = true;
+  pageViewport.hidden = false;
   container.hidden = false;
 
   const url = `/api/documents/${documentId}/file`;
   if (type === "pdf") {
-    pdfDoc = await pdfjsLib.getDocument({ url }).promise;
+    const loading = pdfLoadingTask = pdfjsLib.getDocument({ url });
+    const loaded = await loading.promise;
+    if (pdfLoadingTask !== loading) return;
+    pdfDoc = loaded;
     await renderPdfPage(1);
   } else {
     await renderImage(url);
   }
-  updateNav();
+  if (documentInfo === uploadResponse) updateNav();
+}
+
+function closeDocument() {
+  endTouchSelection();
+  renderSeq++;
+  pageReady = false;
+  documentInfo = null;
+  docType = null;
+  pageCount = page = 0;
+  textLayerTask?.cancel();
+  textLayerTask = null;
+  const loading = pdfLoadingTask;
+  pdfLoadingTask = null;
+  const loaded = pdfDoc;
+  pdfDoc = null;
+  // Destroying the loading task also releases the loaded PDF and its worker.
+  const cleanup = loading ? loading.destroy() : loaded?.destroy();
+  cleanup?.catch(() => {});
+  const selection = window.getSelection();
+  if (selection?.rangeCount && container.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+    selection.removeAllRanges();
+  }
+  textLayerEl.replaceChildren();
+  canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+  resetZoom();
+  container.hidden = true;
+  pageViewport.hidden = true;
+  hint.hidden = false;
+  workspace.scrollTop = workspace.scrollLeft = 0;
+  pageLabel.textContent = "– / –";
+  prevBtn.disabled = nextBtn.disabled = true;
+  if (typeof onPageChange === "function") onPageChange(0);
+  for (const cb of pageListeners) cb(0);
 }
 
 async function setPage(n) {
@@ -148,7 +334,12 @@ async function setPage(n) {
   prevBtn.disabled = nextBtn.disabled = true;
   page = n;
   const expectedSeq = renderSeq + 1;
-  await renderPdfPage(n);
+  try {
+    await renderPdfPage(n);
+  } catch (error) {
+    if (expectedSeq === renderSeq) throw error;
+    return; // Closing the document cancels pending PDF renders.
+  }
   if (expectedSeq === renderSeq) updateNav();
 }
 
@@ -168,12 +359,16 @@ function getSelectedText() {
 
 export const viewer = {
   get pageReady() { return pageReady; },
+  get zoom() { return zoom; },
+  get isPinching() { return Boolean(pinch); },
+  onZoomChanged(cb) { zoomListeners.push(cb); },
   get pageContext() {
     if (!documentInfo) return "";
     const nearby = documentInfo.pages.slice(Math.max(0, page - 2), page + 1);
     return [documentInfo.filename, ...nearby.map(p => "[Page " + p.page + "] " + p.text.slice(0, 16000))].join("\n");
   },
   openDocument,
+  closeDocument,
   setPage,
   nextPage: () => setPage(page + 1),
   prevPage: () => setPage(page - 1),

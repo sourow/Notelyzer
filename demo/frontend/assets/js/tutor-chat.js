@@ -1,9 +1,21 @@
-import { viewer } from "./document-viewer.js";
+import { viewer } from "./document-viewer.js?v=20261123-document-zoom";
 
 const messages = document.getElementById("chat-messages");
 const input = document.getElementById("chat-input");
 const pill = document.getElementById("selection-pill");
 let answer = null;
+
+const collapseButton = document.getElementById("tutor-collapse");
+const workspaceLayout = document.querySelector(".workspace-layout");
+collapseButton.addEventListener("click", () => {
+  const collapsed = collapseButton.getAttribute("aria-expanded") === "true";
+  workspaceLayout.classList.toggle("chat-collapsed", collapsed);
+  collapseButton.setAttribute("aria-expanded", String(!collapsed));
+  const label = collapsed ? "Show conversation" : "Hide conversation";
+  collapseButton.setAttribute("aria-label", label);
+  collapseButton.title = label;
+  if (!collapsed) messages.scrollTop = messages.scrollHeight;
+});
 
 function addBubble(role, text, label) {
   messages.querySelector(".chat-empty")?.remove();
@@ -71,7 +83,8 @@ document.getElementById("chat-form").addEventListener("submit", async event => {
   if (!await ask(question, viewer.getSelection()) && !input.value) input.value = question;
 });
 
-pill.addEventListener("mousedown", event => event.preventDefault());
+// Keep the PDF selection when a finger or stylus taps the action.
+pill.addEventListener("pointerdown", event => event.preventDefault());
 pill.addEventListener("click", () => {
   const selection = viewer.getSelection();
   pill.hidden = true;
