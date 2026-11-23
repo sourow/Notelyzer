@@ -30,7 +30,7 @@ function harness(module) {
   }
   let selected = "Mobile PDF selection";
   const viewer = {
-    pageReady: true, currentPage: 1, onPageChanged(fn) { this.pageChanged = fn; },
+    pageReady: true, currentPage: 1, onZoomChanged() {}, onPageChanged(fn) { this.pageChanged = fn; },
     getSelection: () => selected,
   };
   const document = {

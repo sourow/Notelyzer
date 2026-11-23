@@ -109,17 +109,26 @@ body {
   background: #3c3f45;
   padding: 24px 16px;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: flex-start;
+  touch-action: pan-x pan-y;
 }
 
 .workspace-hint {
+  margin-inline: auto;
+  text-align: center;
   color: #cfd3da;
   align-self: center;
   margin-top: 20vh;
 }
 
+.page-viewport {
+  flex: none;
+  margin-inline: auto;
+}
+
 .page-container {
+  transform-origin: top left;
   position: relative;   /* anchors the absolute .textLayer over the canvas */
   background: #fff;
   box-shadow: 0 2px 14px rgb(0 0 0 / 0.35);
@@ -146,6 +155,8 @@ body {
   margin-left: 8px;
 }
 
+.tool-nav[hidden] { display: none; }
+
 .tool-btn {
   padding: 0.35rem 0.55rem;
   font-size: 0.95rem;
@@ -168,6 +179,9 @@ body {
   user-select: text;
 }
 
+/* Reserve finger drags on text for Select; whitespace remains scrollable. */
+.textLayer span:not([role="img"]) { touch-action: none; }
+
 .tutor-collapse { display: none; }
 
 /* ---------- Tutor panel ---------- */
@@ -186,6 +200,58 @@ body {
   font-weight: 600;
   border-bottom: 1px solid var(--border);
   background: #fff;
+}
+
+.tutor-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.connection-pill {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 3px 7px;
+  border: 1px solid #dfe3e8;
+  border-radius: 999px;
+  background: #f1f3f5;
+  color: #697281;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.connection-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: #98a1ad;
+}
+
+.connection-pill.is-connected {
+  border-color: #b9e8cb;
+  background: #ecf9f0;
+  color: #17663a;
+  animation: connection-pulse 2.6s ease-in-out infinite;
+}
+
+.is-connected .connection-dot {
+  background: #22a45a;
+  box-shadow: 0 0 0 2px rgb(34 164 90 / 0.12);
+}
+
+@keyframes connection-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connection-pill.is-connected { animation: none; }
 }
 
 .tutor-context {
@@ -366,7 +432,6 @@ body {
   .page-nav, .tool-nav { margin-left: 0; gap: 3px; }
   .page-label { min-width: 3rem; }
   .toolbar .btn { min-height: 34px; padding: 5px 8px; }
-  .tool-nav[hidden] { display: none; }
 
   .workspace-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -376,17 +441,17 @@ body {
   .workspace { justify-content: flex-start; min-height: 0; padding: 8px; }
   .workspace-hint { margin: auto; text-align: center; }
   /* An already-rendered page stays scrollable from its left edge after rotation. */
-  .page-container { flex: none; margin-inline: auto; }
+  .page-viewport { flex: none; margin-inline: auto; }
 
   .tutor-panel { min-width: 0; border-left: 0; border-top: 1px solid var(--border); }
-  .tutor-header { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; }
+  .tutor-header { padding: 4px 8px; }
   .tutor-context { margin: 0; }
   .tutor-collapse {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: none;
-    margin-left: auto;
+    margin-left: 0;
     padding: 2px 6px;
     min-width: 32px;
     min-height: 24px;

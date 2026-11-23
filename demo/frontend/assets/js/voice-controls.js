@@ -1,10 +1,12 @@
-import { LiveSession } from "./live-session.js";
-import { viewer } from "./document-viewer.js";
-import { watcher } from "./watcher.js";
-import { chat } from "./tutor-chat.js";
+import { LiveSession } from "./live-session.js?v=20261123-document-zoom";
+import { viewer } from "./document-viewer.js?v=20261123-document-zoom";
+import { watcher } from "./watcher.js?v=20261123-document-zoom";
+import { chat } from "./tutor-chat.js?v=20261123-document-zoom";
 
 const mic = document.getElementById("mic-btn");
 const status = document.getElementById("live-status");
+const connectionPill = document.getElementById("call-connection");
+const connectionLabel = document.getElementById("call-connection-label");
 const fullPage = { x0: 0, y0: 0, x1: 1, y1: 1 };
 let session = null;
 let micRequested = false;
@@ -12,7 +14,15 @@ let selectionTimer;
 let lastSelection = "";
 let pageVersion = 0;
 
+function updateConnection() {
+  const connected = Boolean(micRequested && session?.connected);
+  connectionPill?.classList.toggle("is-connected", connected);
+  const label = connected ? "Connected" : "Disconnected";
+  if (connectionLabel && connectionLabel.textContent !== label) connectionLabel.textContent = label;
+}
+
 function updateMic() {
+  updateConnection();
   mic.textContent = micRequested ? "End call" : "Start call";
   mic.setAttribute("aria-pressed", String(micRequested));
   mic.classList.toggle("recording", micRequested);
@@ -62,7 +72,7 @@ watcher.onMarkChanged = mark => {
 viewer.onPageChanged(() => {
   pageVersion++;
   lastSelection = "";
-  mic.disabled = false;
+  mic.disabled = !viewer.pageReady;
   sharePage();
 });
 
@@ -83,6 +93,7 @@ function getSession() {
   call.ready = call.ready.then(() => {
     if (session !== call) return;
     sharePage();
+    updateConnection();
     status.textContent = micRequested ? "Opening microphone…" : "Connected · microphone off";
   }).catch(error => {
     call.close(error.message);
@@ -134,5 +145,6 @@ export function closeDocumentSession() {
   pageVersion++;
   session?.close();
   mic.disabled = true;
+  updateConnection();
 }
 window.addEventListener("pagehide", () => session?.close());
