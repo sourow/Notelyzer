@@ -8,8 +8,8 @@
  *  = translucent stroke), no eraser, no OCR — scanned pages
  *  send the crop with empty text_under_mark. */
 
-import { viewer } from "./document-viewer.js?v=20261123-document-zoom";
-import { chat } from "./tutor-chat.js?v=20261123-document-zoom";
+import { viewer } from "./document-viewer.js?v=20261126-sharp-render";
+import { chat } from "./tutor-chat.js?v=20261126-sharp-render";
 
 const inkCanvas = document.getElementById("ink-canvas");
 const inkCtx = inkCanvas.getContext("2d");
@@ -326,8 +326,8 @@ function imageForBounds(boundsNorm) {
   const b = normBoundsToCanvasPx(boundsNorm);
   const x = Math.max(0, Math.round(b.x0 - pad));
   const y = Math.max(0, Math.round(b.y0 - pad));
-  const w = Math.max(1, Math.min(doc.width - x, Math.round(b.x1 - b.x0 + pad * 2)));
-  const h = Math.max(1, Math.min(doc.height - y, Math.round(b.y1 - b.y0 + pad * 2)));
+  const w = Math.max(1, Math.min(inkCanvas.width - x, Math.round(b.x1 - b.x0 + pad * 2)));
+  const h = Math.max(1, Math.min(inkCanvas.height - y, Math.round(b.y1 - b.y0 + pad * 2)));
 
   const off = document.createElement("canvas");
   const scale = Math.min(1, 1600 / Math.max(w, h));
@@ -336,7 +336,11 @@ function imageForBounds(boundsNorm) {
   const ctx = off.getContext("2d");
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, off.width, off.height);
-  ctx.drawImage(doc, x, y, w, h, 0, 0, off.width, off.height);
+  // The document raster sharpens after zoom; ink retains its own backing size.
+  const docScaleX = doc.width / inkCanvas.width;
+  const docScaleY = doc.height / inkCanvas.height;
+  ctx.drawImage(doc, x * docScaleX, y * docScaleY, w * docScaleX, h * docScaleY,
+    0, 0, off.width, off.height);
   ctx.drawImage(inkCanvas, x, y, w, h, 0, 0, off.width, off.height);
   return { inlineData: { mimeType: "image/jpeg", data: off.toDataURL("image/jpeg", 0.85).split(",")[1] } };
 }

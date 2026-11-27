@@ -23,7 +23,7 @@ function setup() {
   }
   const sandbox = vm.createContext({
     document: { getElementById: element }, window: { getSelection: () => null },
-    Node: { TEXT_NODE: 3 },
+    Node: { TEXT_NODE: 3 }, setTimeout: () => 1, clearTimeout() {},
   });
   const source = fs.readFileSync(path.join(__dirname, "../assets/js/document-viewer.js"), "utf8")
     .replace(/^import .*;\r?\n/gm, "")
@@ -87,4 +87,25 @@ test("pinch scales around the two-finger distance and waits until all fingers li
   assert.equal(h.run("viewer.isPinching"), true);
   workspace.listeners.touchend({ touches: [], preventDefault() {} });
   assert.equal(h.run("viewer.isPinching"), false);
+});
+
+
+test("PDF resolution follows high-density screens and zoom", () => {
+  const h = setup();
+  h.run("window.devicePixelRatio = 3; zoom = 2");
+  assert.equal(h.run("renderRatio(350, 500)"), 6);
+});
+
+test("raster memory and dimensions remain bounded on large pages", () => {
+  const h = setup();
+  h.run("window.devicePixelRatio = 4; zoom = 4");
+  const ratio = h.run("renderRatio(1200, 1800)");
+  assert.ok(1200 * 1800 * ratio * ratio <= 16000001);
+  assert.ok(1800 * ratio <= 8192);
+});
+
+test("image zoom redraws up to native resolution without inventing extra pixels", () => {
+  const h = setup();
+  h.run("window.devicePixelRatio = 3; zoom = 4");
+  assert.equal(h.run("renderRatio(300, 400, { naturalWidth: 1200, naturalHeight: 1600 })"), 4);
 });

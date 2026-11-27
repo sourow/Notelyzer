@@ -1,7 +1,7 @@
-import { LiveSession } from "./live-session.js?v=20261123-document-zoom";
-import { viewer } from "./document-viewer.js?v=20261123-document-zoom";
-import { watcher } from "./watcher.js?v=20261123-document-zoom";
-import { chat } from "./tutor-chat.js?v=20261123-document-zoom";
+import { LiveSession } from "./live-session.js?v=20261126-sharp-render";
+import { viewer } from "./document-viewer.js?v=20261126-sharp-render";
+import { watcher } from "./watcher.js?v=20261126-sharp-render";
+import { chat } from "./tutor-chat.js?v=20261126-sharp-render";
 
 const mic = document.getElementById("mic-btn");
 const status = document.getElementById("live-status");
