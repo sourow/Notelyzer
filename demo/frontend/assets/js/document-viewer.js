@@ -88,6 +88,68 @@ let zoom = 1;
 let pinch = null;
 let safariGestureZoom = null;
 const zoomListeners = [];
+let qualitySource = null;
+let qualityTimer = null;
+let qualityTask = null;
+let qualityVersion = 0;
+
+// Bound canvas memory on phones while respecting screen density and zoom.
+function renderRatio(width, height, image = null) {
+  const requested = Math.max(1, window.devicePixelRatio || 1) * zoom;
+  const limit = Math.min(8192 / width, 8192 / height, Math.sqrt(16000000 / (width * height)));
+  const native = image ? Math.min(image.naturalWidth / width, image.naturalHeight / height) : Infinity;
+  return Math.min(requested, limit, native);
+}
+
+function clearQualitySource() {
+  clearTimeout(qualityTimer);
+  qualityVersion++;
+  qualityTask?.cancel();
+  qualityTask = null;
+  qualitySource = null;
+}
+
+function scheduleQualityRender() {
+  clearTimeout(qualityTimer);
+  // Invalidate an older render as soon as the zoom changes.
+  const version = ++qualityVersion;
+  qualityTask?.cancel();
+  qualityTask = null;
+  if (!qualitySource) return;
+  qualityTimer = setTimeout(async () => {
+    const source = qualitySource;
+    const width = parseFloat(canvas.style.width), height = parseFloat(canvas.style.height);
+    const ratio = renderRatio(width, height, source.image);
+    const targetWidth = Math.max(1, Math.ceil(width * ratio));
+    const targetHeight = Math.max(1, Math.ceil(height * ratio));
+    if (canvas.width === targetWidth && canvas.height === targetHeight) return;
+    const buffer = document.createElement("canvas");
+    buffer.width = targetWidth;
+    buffer.height = targetHeight;
+    const context = buffer.getContext("2d");
+    try {
+      if (source.proxy) {
+        const viewport = source.proxy.getViewport({ scale: source.scale * ratio });
+        const task = qualityTask = source.proxy.render({ canvasContext: context, viewport });
+        await task.promise;
+        if (qualityTask === task) qualityTask = null;
+      } else {
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = "high";
+        context.drawImage(source.image, 0, 0, buffer.width, buffer.height);
+      }
+      if (version !== qualityVersion || source !== qualitySource || !pageReady) return;
+      // Swap the completed raster without changing layout, selection, or ink.
+      canvas.width = buffer.width;
+      canvas.height = buffer.height;
+      canvasCtx.drawImage(buffer, 0, 0);
+    } catch (error) {
+      if (version === qualityVersion && error.name !== "RenderingCancelledException") {
+        console.warn("Could not refresh document resolution", error);
+      }
+    }
+  }, 150);
+}
 
 function syncZoomSize() {
   container.style.width = canvas.style.width;
@@ -111,6 +173,7 @@ function setZoom(value, clientX, clientY) {
   workspace.scrollLeft += after.left + x * zoom - clientX;
   workspace.scrollTop += after.top + y * zoom - clientY;
   for (const cb of zoomListeners) cb(zoom);
+  scheduleQualityRender();
 }
 
 function resetZoom() {
@@ -195,12 +258,13 @@ function fitScale(pageProxy) {
 }
 
 async function renderPdfPage(n) {
+  clearQualitySource();
   const seq = ++renderSeq;
   const pageProxy = await pdfDoc.getPage(n);
   if (seq !== renderSeq) return;
 
   const cssViewport = pageProxy.getViewport({ scale: fitScale(pageProxy) });
-  const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+  const dpr = renderRatio(cssViewport.width, cssViewport.height);
   const renderViewport = pageProxy.getViewport({ scale: cssViewport.scale * dpr });
 
   canvas.width = Math.floor(renderViewport.width);
@@ -224,9 +288,11 @@ async function renderPdfPage(n) {
     viewport: cssViewport,
   });
   await textLayer.render();
+  if (seq === renderSeq) qualitySource = { proxy: pageProxy, scale: cssViewport.scale };
 }
 
 async function renderImage(url) {
+  clearQualitySource();
   const seq = ++renderSeq;
   const img = new Image();
   img.src = url;
@@ -238,11 +304,15 @@ async function renderImage(url) {
   const w = Math.max(1, Math.round(img.naturalWidth * scale));
   const h = Math.max(1, Math.round(img.naturalHeight * scale));
 
-  canvas.width = w;
-  canvas.height = h;
+  const ratio = renderRatio(w, h, img);
+  canvas.width = Math.max(1, Math.ceil(w * ratio));
+  canvas.height = Math.max(1, Math.ceil(h * ratio));
   canvas.style.width = `${w}px`;
   canvas.style.height = `${h}px`;
-  canvasCtx.drawImage(img, 0, 0, w, h);
+  canvasCtx.imageSmoothingEnabled = true;
+  canvasCtx.imageSmoothingQuality = "high";
+  canvasCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  qualitySource = { image: img };
 
   syncInkCanvas();
 
@@ -261,6 +331,7 @@ function updateNav() {
 }
 
 async function openDocument(uploadResponse) {
+  clearQualitySource();
   const { document_id: documentId, doc_type: type, page_count: count } =
     uploadResponse;
 
@@ -296,6 +367,7 @@ async function openDocument(uploadResponse) {
 }
 
 function closeDocument() {
+  clearQualitySource();
   endTouchSelection();
   renderSeq++;
   pageReady = false;

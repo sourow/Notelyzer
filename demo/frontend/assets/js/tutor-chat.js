@@ -1,4 +1,4 @@
-import { viewer } from "./document-viewer.js?v=20261123-document-zoom";
+import { viewer } from "./document-viewer.js?v=20261126-sharp-render";
 
 const messages = document.getElementById("chat-messages");
 const input = document.getElementById("chat-input");
