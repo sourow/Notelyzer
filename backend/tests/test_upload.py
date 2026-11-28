@@ -1,11 +1,16 @@
 """Tests for Task 2: upload, type detection, page extraction."""
 from __future__ import annotations
 
+from io import BytesIO
+
 import pymupdf
+import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app import app
 from config import settings
+from service import document_service
 
 
 def _pdf_bytes(num_pages: int = 2) -> bytes:
@@ -30,7 +35,9 @@ def _encrypted_pdf_bytes() -> bytes:
 
 
 def _png_bytes() -> bytes:
-    return b"\x89PNG\r\n\x1a\n" + b"junk-junk-junk"
+    buffer = BytesIO()
+    Image.new("RGB", (16, 16), "white").save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 def test_upload_png_returns_image_doc_type():
@@ -63,13 +70,21 @@ def test_upload_pdf_ok():
     assert set(body) == {"document_id", "doc_type", "page_count", "pages", "filename"}
 
 
-def test_encrypted_pdf_rejected():
+@pytest.mark.parametrize("filename, data, mime_type", [
+    ("encrypted.pdf", _encrypted_pdf_bytes(), "application/pdf"),
+    ("corrupt.pdf", b"%PDF-1.7\ninvalid", "application/pdf"),
+    ("corrupt.png", b"\x89PNG\r\n\x1a\ninvalid", "image/png"),
+])
+def test_unreadable_upload_rejected_without_storage(monkeypatch, tmp_path, filename, data, mime_type):
+    root = tmp_path / "uploads"
+    monkeypatch.setattr(document_service, "UPLOADS_ROOT", root)
     client = TestClient(app)
     r = client.post(
         "/api/documents/upload",
-        files={"file": ("secret.pdf", _encrypted_pdf_bytes(), "application/pdf")},
+        files={"file": (filename, data, mime_type)},
     )
     assert r.status_code == 400, r.text
+    assert not root.exists()
 
 
 def test_unsupported_type_rejected():

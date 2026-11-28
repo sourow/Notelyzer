@@ -7,7 +7,6 @@ from fastapi.responses import FileResponse
 from config import settings
 from service.document_service import (
     DocumentError,
-    content_type_for,
     detect_type,
     resolve_source,
     store_upload,
@@ -24,13 +23,17 @@ def _max_bytes() -> int:
 
 @router.post("/api/documents/upload")
 async def upload(file: UploadFile = File(...)):
-    data = await file.read()
+    limit = _max_bytes()
+    too_large = HTTPException(
+        status_code=413,
+        detail=f"File too large. Limit is {settings.MAX_UPLOAD_MB} MB.",
+    )
+    if file.size is not None and file.size > limit:
+        raise too_large
 
-    if len(data) > _max_bytes():
-        raise HTTPException(
-            status_code=413,
-            detail=f"File too large. Limit is {settings.MAX_UPLOAD_MB} MB.",
-        )
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise too_large
 
     kind = detect_type(data[:16])
     if kind is None or kind not in _ACCEPTED:
