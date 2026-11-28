@@ -9,12 +9,13 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Optional
 
 import pymupdf
-
-from config import settings
+from PIL import Image
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = BACKEND_ROOT / "data"
@@ -43,7 +44,7 @@ _EXT = {
 
 
 class DocumentError(ValueError):
-    """Raised for rejected uploads (encrypted / corrupt PDF)."""
+    """Raised for unreadable or encrypted uploads."""
 
 
 def detect_type(head: bytes) -> Optional[str]:
@@ -60,41 +61,35 @@ def content_type_for(kind: str) -> str:
     return _CONTENT_TYPE[kind]
 
 
-def extract_pdf_pages(path: str | Path):
-    """Return ``(page_count, pages)`` for the PDF at ``path``, raising
-    ``DocumentError`` when encrypted or corrupt."""
+def extract_pdf_pages(data: bytes):
+    """Extract page text from the upload before writing it to disk."""
     try:
-        doc = pymupdf.open(str(path))
-    except Exception as exc:  # corrupt / unreadable PDF
-        raise DocumentError(f"corrupt PDF: {exc}") from exc
-    try:
-        if doc.needs_pass:
-            raise DocumentError("encrypted PDF")
-        pages = []
-        for index in range(doc.page_count):
-            page = doc[index]
-            text = page.get_text()
-            pages.append(
-                {"page": index + 1, "text": text, "has_text": bool(text.strip())}
-            )
-        return doc.page_count, pages
-    finally:
-        doc.close()
+        with pymupdf.open(stream=data, filetype="pdf") as doc:
+            if doc.needs_pass:
+                raise DocumentError("encrypted PDF")
+            if not doc.page_count:
+                raise DocumentError("PDF has no pages")
+            pages = []
+            for index, page in enumerate(doc, start=1):
+                text = page.get_text()
+                pages.append({"page": index, "text": text, "has_text": bool(text.strip())})
+            return doc.page_count, pages
+    except DocumentError:
+        raise
+    except (RuntimeError, ValueError) as exc:
+        raise DocumentError("corrupt PDF") from exc
 
 
 def store_upload(data: bytes, filename: str, kind: str) -> dict:
     """Persist an upload and return the response payload."""
-    document_id = uuid.uuid4().hex[:12]
-    folder = UPLOADS_ROOT / document_id
-    folder.mkdir(parents=True, exist_ok=True)
-
-    ext = _EXT[kind]
-    source_path = folder / f"source{ext}"
-    source_path.write_bytes(data)
-
     if kind == "pdf":
-        page_count, pages = extract_pdf_pages(source_path)
+        page_count, pages = extract_pdf_pages(data)
     else:
+        try:
+            with Image.open(BytesIO(data), formats=[kind.upper()]) as image:
+                image.verify()
+        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+            raise DocumentError("corrupt or unreadable image") from exc
         page_count = 1
         pages = [{"page": 1, "text": "", "has_text": False}]
 
@@ -107,9 +102,16 @@ def store_upload(data: bytes, filename: str, kind: str) -> dict:
         "page_count": page_count,
         "pages": pages,
     }
-    (folder / "pages.json").write_text(
-        json.dumps(payload, ensure_ascii=False), encoding="utf-8"
-    )
+    document_id = uuid.uuid4().hex[:12]
+    UPLOADS_ROOT.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".upload-", dir=UPLOADS_ROOT) as pending:
+        folder = Path(pending)
+        (folder / f"source{_EXT[kind]}").write_bytes(data)
+        (folder / "pages.json").write_text(
+            json.dumps(payload, ensure_ascii=False), encoding="utf-8"
+        )
+        # A document ID becomes readable only after both files are present.
+        folder.rename(UPLOADS_ROOT / document_id)
 
     return {"document_id": document_id, **payload}
 

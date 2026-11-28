@@ -56,7 +56,8 @@ def test_transcribe_returns_text(monkeypatch):
     assert ctype == "audio/webm"
 
 
-def test_transcribe_rejects_unsupported_type():
+def test_transcribe_rejects_unsupported_type(monkeypatch):
+    monkeypatch.setattr(settings, "STT_MODEL", "test-stt")
     client = TestClient(app.app)
     r = client.post(
         "/api/voice/transcribe",
@@ -66,6 +67,7 @@ def test_transcribe_rejects_unsupported_type():
 
 
 def test_transcribe_rejects_oversize(monkeypatch):
+    monkeypatch.setattr(settings, "STT_MODEL", "test-stt")
     monkeypatch.setattr(voice_controller, "_MAX_AUDIO_MB", 0)
     client = TestClient(app.app)
     r = client.post(

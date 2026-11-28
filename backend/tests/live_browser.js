@@ -79,13 +79,18 @@ window.addEventListener("load", async () => {
     ink.setPointerCapture = () => {}; // synthetic events have no hardware pointer ID
     const rect = ink.getBoundingClientRect();
     for (const [type, x] of [["pointerdown", 30], ["pointermove", 90], ["pointerup", 90]]) {
-      ink.dispatchEvent(new PointerEvent(type, { pointerType: "pen", pointerId: 4,
+      ink.dispatchEvent(new PointerEvent(type, { pointerType: "pen", pointerId: 4, isPrimary: true,
         clientX: rect.left + x, clientY: rect.top + 45 }));
     }
     await until(() => matches("Current pen mark"), "automatic mark");
     const updates = sent.filter(m => m.clientContent).map(m => m.clientContent);
     assert(updates.filter(m => m.turnComplete).length === 1, "Silent marks triggered a question");
     assert(updates.at(-1).turns[0].parts.some(p => p.inlineData?.mimeType === "image/jpeg"), "Missing crop");
+    id("ink-undo").click();
+    await until(() => matches("Current page mark cleared."), "clear mark");
+    const clearMark = sent.filter(m => m.clientContent).at(-1).clientContent;
+    assert(!clearMark.turnComplete && clearMark.turns[0].parts.length === 1,
+      "Clearing ink should send only a silent mark update");
     const pcm = btoa("\0".repeat(24000));
     socket.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: pcm } }] },
       outputTranscription: { text: "Spoken answer" } } });

@@ -66,7 +66,7 @@ watcher.isSharing = () => session?.connected && viewer.pageReady;
 watcher.onMarkChanged = mark => {
   if (!session?.connected || !viewer.pageReady) return;
   if (mark) session.sendParts(markParts(mark));
-  else sharePage();
+  else session.sendParts([{ text: "Current page mark cleared." }]);
 };
 
 viewer.onPageChanged(() => {
