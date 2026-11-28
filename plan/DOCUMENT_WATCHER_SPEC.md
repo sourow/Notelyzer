@@ -1,5 +1,7 @@
 # Live Document & Stylus Watcher — Technical Specification
 
+This specification describes the full product backlog. The frozen demo uses a single ink canvas, groups nearby strokes, and shares completed marks during a Gemini Live session. Page turns clear its ink. The individual sprint plan calls for a fresh project and a smaller set of watcher features. [Demo status](../demo/DEMO_PLAN.md) · [Sprint scope](ZERO_TO_LAUNCH.md)
+
 **Version:** 1.3 (layer split, coordinate fix, stroke clustering, file pipeline, zoom-aware pills, voice snapshots)  
 **Target Environments:** Web Browsers (Chrome / Edge / Safari), Tablets (iPad with Apple Pencil, Android with S-Pen), Laptops/Desktops  
 **Primary Role:** Real-time observer of student interactions, highlights, stylus strokes, and note modifications.

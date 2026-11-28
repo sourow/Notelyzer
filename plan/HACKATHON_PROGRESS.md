@@ -1,33 +1,25 @@
 # Notelyzer — Hackathon Progress Tracker
 
-> **Purpose:** Single live file for hackathon phases, deadlines, decisions and progress.
-> Update at every milestone, decision and submission (per SKILL.md §7.2). Dated entries only — never delete history.
->
-> **Last updated:** 2026-11-21 (Asia/Dhaka). The [preliminary submission record](PRELIMINARY_SUBMISSION.md) holds the form answers, portal snapshot, prompt library and evidence links.
+This tracker records competition milestones and dated decisions. Updated November 28, 2026, Asia/Dhaka. The Zero to Launch rules come from the portal excerpt supplied by the entrant. [Individual entry checklist](ZERO_TO_LAUNCH.md) · [Master Prompt](MASTER_PROMPT.md)
 
----
+## 1. Milestones as of November 28, 2026
 
-## 1. Milestones & Countdown (as of 2026-11-21)
-
-| # | Phase | Window | Deadline | Days left | Status |
-|---|-------|--------|----------|----------:|--------|
-| 01 | Idea to Unicorn — Preliminary Submission | Jul 1 → Nov 20, 2026 | **Nov 20, 2026** | Deadline passed | Demo shipped. Final portal submission unconfirmed. |
-| 02 | Zero to Launch — Preliminary Submission | Nov 20 → Nov 30, 2026 | Nov 30, 2026 | 9 | Window open. Confirm qualifier requirements. |
-| 03 | Congress Day | Dec 26, 2026 | Dec 26, 2026 | 35 | Pitch and live-build rehearsals pending. |
-
-> Recompute the "days left" column every time this file is touched.
+| Event | Deadline or scheduled date (GMT+6) | Calendar days left | Status |
+|---|---|---:|---|
+| Idea to Unicorn preliminary | November 20, 2026 | Closed | Accepted, confirmed by the owner on November 28. |
+| Zero to Launch individual preliminary | December 1, 2026 at 11:59 PM | 3 | Window opened November 25 at 12:00 AM. Portal shows **Not applied**. |
+| Zero to Launch synchronized final | Start time unannounced | — | Invitation only, up to 100 finalists, 60 minutes. |
+| Congress Day | December 26, 2026 | 28 | Earlier event schedule. Check final notices for day-of logistics. |
 
 ---
 
 ## 2. Phase 01 — Idea to Unicorn (submission due Nov 20)
 
-### Status on 2026-11-21
+### Status on 2026-11-28
 
-- **Demo evidence.** The owner confirmed the hands-free PDF tutor worked locally. The verified build passed 65 tests, including browser checks with a simulated Gemini connection. A separate check opened a real Gemini 3.8 Live session. [Demo commit](https://github.com/sourow/Notelyzer/commit/d315c7f1f8a10068dc6375a27dca4f3cc92586a3)
-- **Portal evidence.** The scorecard recognized the YouTube and live-demo URLs. GitHub was empty in that snapshot. A later screen showed one untitled prompt; four development entries are drafted. The final receipt and final score still need confirmation. [Submission handoff](PRELIMINARY_SUBMISSION.md#1-resume-here)
-- **Retrieval and optimization claims.** The shipped demo selects evidence by page window, exact text selection, and spatial lookup under a pen mark. Use these as custom retrieval descriptions. The supported optimization preset is sliding-window/context trimming. Whole-document FTS5 search and Graphify remain future work. [Retrieval evidence](PRELIMINARY_SUBMISSION.md#5-retrieval--rag)
+The owner confirmed that the Idea to Unicorn preliminary was accepted. The November 21 portal snapshot recorded the draft answers and evidence available at that point. Its scorecard and prompt library remain specific to this track. [Submission record](PRELIMINARY_SUBMISSION.md)
 
-**Next check:** Open the portal and record the submission status, exact judge links, and saved prompt entries. Verify the video and the Render demo in a signed-out browser. [Demo verification steps](PRELIMINARY_SUBMISSION.md#8-links-deployment-and-demo-evidence)
+The owner previously confirmed the hands-free PDF tutor worked locally. The November 20 build passed 65 tests using a simulated Gemini connection for the browser check, and a separate check opened a real Gemini Live session. The viewer used a page window, exact text selection and spatial lookup beneath a mark. The demo is now frozen. [Verified demo commit](https://github.com/sourow/Notelyzer/commit/d315c7f1f8a10068dc6375a27dca4f3cc92586a3) · [Demo status](../demo/DEMO_PLAN.md)
 
 <details>
 <summary>November 17 planning snapshot — original estimates, checklist and proposed answers</summary>
@@ -92,25 +84,19 @@ Idea to Unicorn is judged **on Congress Day via 3 min pitch + 1 min scoring** (~
 
 ---
 
-## 3. Phase 02 — Zero to Launch (Nov 20 → Nov 30)
+## 3. Zero to Launch individual entry
 
-**2026-11-21:** Confirm what the November 30 qualifier requires before reusing Phase 01 materials. The Render settings, browser checks and demo script are available for rehearsal. The one-hour timed build is still pending.
+The preliminary asks for a challenge selection, a declared tool stack and one Master Prompt. The education direction is selected for planning. The exact portal challenge and the builder are pending. After submission the entrant can give simple approvals only. The portal accepts no video in either round.
 
-**Format confirmed:** Zero to Launch is a **live 1-hour build on Congress Day** — one master prompt, 500 finalists building simultaneously, judged on **publicly accessible** submissions (see §4). The Nov 30 preliminary submission is presumably the qualifier to become a finalist.
-
-- [ ] Confirm exact qualifier requirements of the Nov 30 preliminary submission
-- [ ] Confirm finalist rules: tool declaration list, allowed tools, internet policy
-- [ ] Draft the tool declaration in advance (OpenRouter API, FastAPI, PDF.js, KaTeX, coding agent, Graphify — see §4)
-- [ ] Implementation begins — priority order TBD from Architecture doc
-- [ ] Deployment plan: **public URL is a hard requirement** — judges only see deployed submissions at 4:30 PM; pick hosting and rehearse deploy end-to-end (Architecture §9.2 gap becomes a deadline item)
-- [ ] Demo preparation: recorded fallback demo in case API key hits quota mid-demo (§9.2)
-- [ ] Minimum test set per SKILL.md §4 (crop pipeline, multipart contracts, one e2e smoke test — §9.2)
+The prompt specifies a fresh product built outside `demo/`. A judge can mark a worked example, ask about that step, try a related exercise, and trace the outcome in a public audit view. The 100-point rubric allocates 60 points to the prompt and product generation, 20 to usability, and 20 to documentation and governance. [Entry requirements and public deliverables](ZERO_TO_LAUNCH.md) · [Prompt text](MASTER_PROMPT.md)
 
 ---
 
 ## 4. Phase 03 — Congress Day (Dec 26, Daffodil International University)
 
-### Schedule
+### November 17 Congress logistics snapshot
+
+The times below apply to the previously circulated Congress agenda. Use the Zero to Launch portal for individual sprint timing.
 
 | Time | Session | Notes for us |
 |------|---------|--------------|
@@ -121,26 +107,15 @@ Idea to Unicorn is judged **on Congress Day via 3 min pitch + 1 min scoring** (~
 | 11:00 AM–1:00 PM | Idea to Unicorn — Team Judging (Group 1) | **3 min pitch + 1 min scoring**, ~14 teams/panel |
 | 1:00–2:00 PM | Lunch, Prayers & Networking | — |
 | 2:00–3:00 PM | Idea to Unicorn — Team Judging (Group 2) & Opportunity Connect | ~7 teams/panel, same format; 1:1 meetings continue |
-| 3:00–3:15 PM | Zero to Launch — Reporting & Check-In | Finalist verification, **tool declaration**, device & internet check |
-| 3:15–3:30 PM | Zero to Launch — Preparation | Configure tools — **no build yet** |
-| 3:30–4:30 PM | Zero to Launch — Live Build | **One hour, one master prompt**, 500 finalists build simultaneously |
-| 4:30–5:00 PM | Zero to Launch — Judging & Public Review | Judges review **publicly accessible** submissions |
+| Time pending | Zero to Launch synchronized final | The November 28 portal lists a 60-minute sprint and leaves the start time blank. |
 | 5:00–5:30 PM | Congress Group Photo | — |
 | 5:30–7:30 PM | Closing Ceremony & International AI Builders Awards | Winners announced (both competitions) |
 
-### What the schedule changes for preparation
+### Preparation
 
-- **Idea to Unicorn is pitch-judged, not repo-judged.** 3-min pitch is tight: rehearse it word-for-word, with the live demo as backdrop and the /docs page as backup if the demo fails.
-- **Zero to Launch stack must survive 1 hour.** Our no-build-step stack (vanilla JS + FastAPI) is ideal — nothing to compile. Practice run needed: template repo + `.env` ready before 3:15 PM, deploy to public URL within the hour.
-- **Tool declaration (3:00–3:15 PM) must be decided in advance.** Declare agent-assisted coding openly — this is an AI-builders event; hiding it is the only losing move.
-- **Public URL by 4:30 PM is non-negotiable.** Rehearse the full deploy path before Congress Day; a localhost demo scores zero in this format.
-
-### Phase 03 checklist
-
-- [ ] Dress rehearsal: 3-min pitch timed, demo rehearsed on event-like internet
-- [ ] Backup plan: recorded demo + /docs page if live demo fails
-- [ ] Zero to Launch practice build: one full 1-hour run against a mock prompt, deployed to public URL
-- [ ] Travel/logistics: devices, internet backup (mobile hotspot), power bank, printed pitch notes
+- [ ] **Idea to Unicorn:** Rehearse the three-minute pitch with the accepted team's demo and retain the earlier evidence links for this track.
+- [ ] **Zero to Launch:** Confirm the portal challenge and builder, declare the tools, and submit the single prompt. Follow the signed-out checks if invited. [Entry checklist](ZERO_TO_LAUNCH.md)
+- [ ] **Congress logistics:** Confirm registration, travel, devices, power and internet access against the latest event notice.
 
 ---
 
@@ -154,6 +129,7 @@ Idea to Unicorn is judged **on Congress Day via 3 min pitch + 1 min scoring** (~
 | D4 | 2026-11-17 | **Live /docs module — recommended, decision pending.** Effort ≈ half a day: static HTML route on FastAPI, content repackaged from existing plan docs; optional dashboard = daily-cost counter endpoint (§3.2). Everything on it must match reality (no RAG claims, deferred items labeled deferred) |
 | D5 | 2026-11-17 | **Proof artifact = demo vertical slice** (owner decision). Working slice: upload → page view → streamed page-anchored chat; fallback if it slips = scripted concept video. Spec lives in `demo/DEMO_PLAN.md` — **demo build progress is tracked there, not in this tracker** |
 | D6 | 2026-11-21 | Use the shipped Gemini Live demo and [submission record](PRELIMINARY_SUBMISSION.md) for Phase 01 claims. D1 and D2 describe earlier architecture plans. Report the three verified context-selection methods and leave advanced RAG presets clear for this build. |
+| D7 | 2026-11-28 | Freeze `demo/` as Idea to Unicorn evidence. Prepare an individual Zero to Launch prompt for a fresh education product with a cited explanation, comprehension check and public audit trail. Defer inline handwriting solutions. |
 | — | 2026-11-13 | Bangla/Banglish voice deferred (already recorded in Architecture §9.1) |
 
 ---
@@ -165,4 +141,5 @@ Idea to Unicorn is judged **on Congress Day via 3 min pitch + 1 min scoring** (~
 - **2026-11-17** — Nov 20 preliminary submission form structure confirmed: **190 pts / 9 required items** — Story 30 (5 items), Proof 25 (2), AI-Native Build **110**, Data Lifecycle 25, Prompt Library, Team. Phase 01 checklist rewritten around section weights. Open: exact item lists per section, Proof artifact decision, team roster.
 - **2026-11-17** — AI-Native Build (110 pts) confirmed to contain the Token Optimization + Retrieval & RAG subsections and the /docs module option. Ready-to-paste answers drafted in tracker §2 from Decisions D1–D4. /docs recommendation upgraded to "commit" (pitch backup + stakeholder leave-behind + section points).
 - **2026-11-17** — Demo work delegated to `demo/DEMO_PLAN.md` (Decision D5); per owner request this tracker no longer tracks demo build progress — demo status lives in the demo plan, this tracker tracks only hackathon milestones/submissions.
-- **2026-11-21** — Reconciled the Idea to Unicorn scorecard with the demo evidence and saved the preliminary-submission handoff. The next tracked deadline is the Zero to Launch qualifier on November 30.
+- **2026-11-21** — Reconciled the Idea to Unicorn scorecard with the demo evidence and saved the preliminary-submission handoff. At the time, the tracker used a provisional November 30 qualifier date.
+- **2026-11-28** — Owner confirmed Idea to Unicorn acceptance. The Zero to Launch portal showed an open individual preliminary ending December 1 at 11:59 PM GMT+6, status **Not applied**, and no final start time. Added the prompt and submission checklist.

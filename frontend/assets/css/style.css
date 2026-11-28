@@ -1,0 +1,468 @@
+/* Notelyzer demo — layout per Spec §4: toolbar top, viewport left, tutor right. */
+
+:root {
+  --toolbar-h: 52px;
+  --panel-w: 400px;
+  --border: #d9d9e3;
+  --accent: #4f46e5;
+  --accent-dark: #4338ca;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #f3f4f8;
+  color: #1f2333;
+}
+
+/* ---------- Toolbar ---------- */
+
+.toolbar {
+  height: var(--toolbar-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.2px;
+  color: var(--accent);
+}
+
+.doc-title {
+  color: #5a5f73;
+  font-size: 0.88rem;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-nav {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-label {
+  min-width: 64px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #3a3f55;
+}
+
+.btn {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2333;
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) { background: #f0f0f6; }
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn.primary:hover:not(:disabled) { background: var(--accent-dark); }
+
+/* ---------- Layout ---------- */
+
+.workspace-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr var(--panel-w);
+  min-height: 0;
+}
+
+/* ---------- Workspace (viewport) ---------- */
+
+.workspace {
+  position: relative;
+  overflow: auto;
+  background: #3c3f45;
+  padding: 24px 16px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+  touch-action: pan-x pan-y;
+}
+
+.workspace-hint {
+  margin-inline: auto;
+  text-align: center;
+  color: #cfd3da;
+  align-self: center;
+  margin-top: 20vh;
+}
+
+.page-viewport {
+  flex: none;
+  margin-inline: auto;
+}
+
+.page-container {
+  transform-origin: top left;
+  position: relative;   /* anchors the absolute .textLayer over the canvas */
+  background: #fff;
+  box-shadow: 0 2px 14px rgb(0 0 0 / 0.35);
+  align-self: flex-start;
+}
+
+.doc-layer { display: block; }
+
+/* ---------- Live Watcher ink layer + tools (Spec §2/§4.2 demo slice) ---------- */
+
+.ink-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none; /* select mode default; watcher.js flips it in ink tools */
+  touch-action: none;   /* Spec §7.1: stop the browser treating pen as scroll */
+  -webkit-user-select: none;
+  user-select: none;
+  z-index: 5;
+}
+
+.tool-nav {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+.tool-nav[hidden] { display: none; }
+
+.tool-btn {
+  padding: 0.35rem 0.55rem;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.tool-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* .textLayer styling comes from the vendored pdf_viewer.css; the container
+   carries the --scale-factor variable the text layer requires. */
+
+/* Allow native long-press selection and selection handles on mobile PDFs. */
+.textLayer,
+.textLayer :is(span, br) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Reserve finger drags on text for Select; whitespace remains scrollable. */
+.textLayer span:not([role="img"]) { touch-action: none; }
+
+.tutor-collapse { display: none; }
+
+/* ---------- Tutor panel ---------- */
+
+.tutor-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #fafafd;
+  border-left: 1px solid var(--border);
+}
+
+.tutor-header {
+  flex: none;
+  padding: 12px 14px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+}
+
+.tutor-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.connection-pill {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 3px 7px;
+  border: 1px solid #dfe3e8;
+  border-radius: 999px;
+  background: #f1f3f5;
+  color: #697281;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.connection-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: #98a1ad;
+}
+
+.connection-pill.is-connected {
+  border-color: #b9e8cb;
+  background: #ecf9f0;
+  color: #17663a;
+  animation: connection-pulse 2.6s ease-in-out infinite;
+}
+
+.is-connected .connection-dot {
+  background: #22a45a;
+  box-shadow: 0 0 0 2px rgb(34 164 90 / 0.12);
+}
+
+@keyframes connection-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connection-pill.is-connected { animation: none; }
+}
+
+.tutor-context {
+  display: block;
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: #6a6f85;
+  margin-top: 2px;
+  min-height: 1em;
+}
+
+.chat-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-empty {
+  color: #8a8fa5;
+  font-size: 0.85rem;
+  text-align: center;
+  margin-top: 24px;
+}
+
+.chat-form {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+
+/* ---------- Voice controls (Spec §5.5, demo slice) ---------- */
+
+.mic-btn {
+  flex: 0 0 auto;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.45rem 0.65rem;
+}
+
+.mic-btn.recording {
+  background: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
+  animation: mic-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes mic-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+#chat-input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+}
+
+#chat-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* ---------- Chat bubbles (Task 5) ---------- */
+
+.bubble {
+  max-width: 92%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.bubble.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.bubble.assistant {
+  align-self: flex-start;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: rgb(255 255 255 / 0.25);
+}
+
+.bubble.assistant .chip {
+  background: #eef0ff;
+  color: var(--accent-dark);
+}
+
+.bubble-text :is(p, ul, ol) { margin: 0 0 0.5em; }
+.bubble-text :is(p, ul, ol):last-child { margin-bottom: 0; }
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+
+.chat-error {
+  color: #b42318;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.82rem;
+}
+
+.retry-btn {
+  margin-top: 8px;
+  padding: 5px 14px;
+}
+
+/* ---------- Selection pill (Task 6) ---------- */
+
+.selection-pill {
+  position: fixed;
+  z-index: 50;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--accent-dark);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+}
+
+.selection-pill:hover {
+  background: #f0f0f6;
+}
+
+@media (max-width: 900px) {
+  body { height: 100dvh; }
+
+  .toolbar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 6px 8px;
+  }
+
+  .doc-title { flex: 1 1 5rem; min-width: 0; }
+  .page-nav, .tool-nav { margin-left: 0; gap: 3px; }
+  .page-label { min-width: 3rem; }
+  .toolbar .btn { min-height: 34px; padding: 5px 8px; }
+
+  .workspace-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(min(9rem, 50%), 1fr);
+  }
+
+  .workspace { justify-content: flex-start; min-height: 0; padding: 8px; }
+  .workspace-hint { margin: auto; text-align: center; }
+  /* An already-rendered page stays scrollable from its left edge after rotation. */
+  .page-viewport { flex: none; margin-inline: auto; }
+
+  .tutor-panel { min-width: 0; border-left: 0; border-top: 1px solid var(--border); }
+  .tutor-header { padding: 4px 8px; }
+  .tutor-context { margin: 0; }
+  .tutor-collapse {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    margin-left: 0;
+    padding: 2px 6px;
+    min-width: 32px;
+    min-height: 24px;
+  }
+  .tutor-collapse[aria-expanded="false"] svg { transform: rotate(180deg); }
+  .workspace-layout.chat-collapsed { grid-template-rows: minmax(0, 1fr) auto; }
+  .chat-collapsed .chat-messages { display: none; }
+  #live-status { padding-inline: 8px; }
+  #live-status:empty { display: none; }
+  .chat-messages { padding: 4px 8px; }
+  .chat-empty { margin: auto; }
+  .chat-form { gap: 6px; padding: 6px 8px max(6px, env(safe-area-inset-bottom)); }
+  #chat-input { min-width: 0; }
+}

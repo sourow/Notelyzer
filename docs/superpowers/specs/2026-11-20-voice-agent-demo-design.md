@@ -1,5 +1,7 @@
 # Voice agent in the demo slice — short design (2026-11-20)
 
+> **Historical design.** The browser now sends microphone audio and typed questions directly over a Gemini Live session. The transcription and speech endpoints described below remain available to HTTP clients. See the [current demo plan](../../../demo/DEMO_PLAN.md).
+
 **Why:** Owner wants to verify the voice agent actually works, now. Spec
 §5.5/§6 (Architecture v2.4) already pins the design; this doc records the
 demo-slice adaptations and what "done" means today.

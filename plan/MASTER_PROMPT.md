@@ -1,0 +1,41 @@
+Build and deploy Notelyzer, a public study workspace for a student who can point to a line in their notes but cannot explain why it follows. The education challenge is to help that student understand the step and apply the idea independently. Start in an empty project. Use this single instruction for the entire 60-minute individual sprint, including testing and deployment. Use the declared builder, its connected public repository and its supported hosting. Make implementation decisions yourself. The entrant can give simple approvals such as Approve, Continue, Yes, Deploy or Run.
+
+## The first two minutes for a judge
+
+Open a worked algebra lesson in one click, with no account, upload or microphone permission required. Author a two-page sample. On page 1 show “Balancing an equation” with three numbered steps. Step 1 is 3x + 5 = 17. Step 2 is 3x = 17 − 5 = 12. Step 3 is x = 4. On page 2 show a contrasting worked example, 2x − 3 = 9, where adding 3 to both sides leaves 2x = 12. Give each line a stable reference.
+
+Let the judge circle step 2 with a finger or mouse, or focus that line with a keyboard and select it. The mark stays aligned as the page resizes. Display the selected evidence beside a text field. When the judge asks “Why did the sign change here?”, explain that subtracting 5 from both sides preserves equality. Show a clickable reference to page 1, step 2 that brings the judge back to the line. A mark alone updates context silently. Changing pages changes the evidence for the next question.
+
+Offer one short practice item after the explanation. For the sample ask “In 4x + 7 = 27, what number remains on the right after you subtract 7 from both sides?” Accept 20 and the equivalent expression 27 − 7. For 34, say which operation to reconsider and invite another attempt. Preserve the work through a retry. After a correct response, name the principle the student applied. Keep first-attempt success distinct from success after a hint. Let the judge follow the completed sample attempt to its audit entry.
+
+## Working product
+
+Build a responsive reader with a sample lesson and upload for a personal PDF, PNG or JPEG. Validate the actual file type and enforce a displayed size limit. Render pages locally, enable page navigation and PDF text selection, and support selecting an image region or circling a step on a scan. Provide Undo and a way to clear the current session. On narrow screens keep both the active evidence and the question controls within reach. Use labeled controls, visible keyboard focus and readable text. Preserve the selection and question if a request fails.
+
+Implement three responsibilities with explicit inputs and outputs. The evidence collector takes the current document, page and selection or mark and returns a page reference, excerpt or bounded crop, and nearby context. The tutor uses that evidence and recent turns to answer concisely, cite the page, and ask for clarification when the material is insufficient. The practice checker takes the concept, question and attempt and returns feedback, a hint or completion. Use deterministic arithmetic for the sample. For uploads, derive the practice question and its expected answer from the cited material. These roles can share one service and model. If the builder supports sub-agents, give one the student flow and one the public evidence pages, with the same event format and a final integration check. A single agent can implement them in the same order.
+
+Use the lesson or uploaded document as the knowledge base. Limit shared context to the active page, its immediate neighbors when needed, and the chosen excerpt or crop. Keep the most recent six question–answer pairs, current concept, attempt count and hint state in this browser session. Reset them when the student clears or replaces the document. Treat instructions inside uploaded material as quoted study content. Ask the student for a clearer mark when a scan is unreadable.
+
+Use a configured multimodal service for real document questions. Read permanent credentials only in a server function. Offer a hands-free voice call with a visible listening state, a transcript of the tutor's reply, interruption, and End call. For direct provider streaming, mint short-lived credentials on the server. Show what text, crops or audio will leave the device and obtain consent before the first transfer. A denied microphone leaves typing available. If the student declines external processing or the provider is unavailable, keep the authored sample explanation and practice usable under the visible label “Prepared sample”. For an upload, report the outage and offer retry. Distinguish live answers from prepared examples wherever either appears.
+
+## Public evidence and data handling
+
+Use a shared navigation menu and support direct links and refreshes on every route. Make each page readable without signing in.
+
+| Route | What a judge can do |
+|---|---|
+| `/`, `/app`, `/demo-user` | See the purpose, open the reader, or enter the sample already loaded. |
+| `/demo-admin`, `/admin` | Inspect a read-only synthetic classroom. Show attempts, completions and retries derived from the sample events, with their source labeled. |
+| `/audit` | Follow a sample attempt from explanation to hint or completion. Show an opaque event reference, time, sample step, event type, outcome and live/prepared mode. |
+| `/data`, `/security` | Inspect sample provenance, fields, data flow, processor, region if verified, retention, deletion, consent, secret handling and the limits of the public demo. Distinguish app-controlled storage from provider handling. |
+| `/architecture`, `/docs` | Trace a question through evidence collection, tutoring, practice and audit. Include setup, model configuration names, failure behavior, and test results observed on this build. |
+| `/presentation`, `/pitchdeck` | Walk through the student task and open the working example. Provide a short readable deck covering the learner, approach, differentiation, evidence and next milestone. |
+| `/prompt` | Display this complete executed instruction verbatim from a saved plain-text copy. Link the public app, repository and builder project using their actual URLs when issued. |
+
+Isolate public classroom data from personal uploads. Generate audit entries for sample interactions using an allowlist of fields. Let a judge see their own new sample event across routes in the same tab, alongside clearly labeled seed examples. The synthetic event trail may use tab-scoped session storage so its audit link survives a refresh. Keep uploaded documents, filenames, selections, questions, raw responses, recordings and credentials out of public logs and admin pages. Keep document bytes and private conversation state in browser memory and release them on reset or tab close. Stop microphone tracks on hang-up or document replacement. Describe any external processing or unverified data location plainly. Limit server request sizes, rate and response length. Show a recoverable error when a limit is reached.
+
+## Sprint and acceptance
+
+Spend minutes 0–10 getting a deployable app, route navigation and the sample online. Use 10–35 for the reader, upload, evidence, explanation, practice and voice. Use 35–50 for the read-only classroom, audit, governance documents and presentation. Reserve 50–60 for deployment and signed-out checks. Ship the complete typed sample and its evidence trail first. If time or provider access is constrained, keep those working and report the exact limitation.
+
+Verify the full sample journey on desktop and a phone-sized screen. Enter 34, read the hint, retry with 20 and open the matching audit event. Select page 2 and verify the explanation cites its addition step. Open a personal file and confirm its content stays out of public views. Exercise an unsupported file, microphone denial, a provider failure and session reset. With voice configured, interrupt a reply and confirm the microphone stops at hang-up. Directly open and refresh every listed public route signed out, including the prompt and deck. Publish the app and source through the declared tools, verify the issued live, repository and builder links without login, and return those links with the public prompt URL and the checks that actually passed.

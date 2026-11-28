@@ -1,6 +1,6 @@
 # Handwriting-aware solutions inside the note
 
-**Status:** Proposed feature, November 21, 2026. This standalone plan extends the design in §§5.4, 7 and 8.5 of the [project architecture](AI_Study_Workspace_Project_Architecture.md) and §4.2 of the [document watcher specification](DOCUMENT_WATCHER_SPEC.md).
+**Post-sprint backlog, November 28, 2026.** This November 21 proposal extends the full workspace with opt-in handwriting recognition and placement of worked solutions. Prototype it in the new product workspace after the competition sprint. The existing demo is frozen. The sprint’s learning feature is a comprehension check after a cited explanation. [Sprint scope](ZERO_TO_LAUNCH.md) · [Project architecture](AI_Study_Workspace_Project_Architecture.md) · [Watcher specification](DOCUMENT_WATCHER_SPEC.md)
 
 ## Student experience
 
@@ -56,9 +56,9 @@ The first release adapts the appearance from local stroke measurements. Personal
 
 ## Delivery and acceptance
 
-1. **Recognition spike.** Verify the configured model with the project key using representative samples before changing the demo UI. Include clear equations, multi-line work, a non-math task, an ambiguous symbol, missing instructions and a circled printed phrase. Record transcription accuracy, whether the chosen action was appropriate, and whether the solution was correct as separate observations. Review failures before enabling automatic suggestions.
+1. **Recognition spike.** Verify the configured model with representative samples before adding a suggestion UI to the new product. Include clear equations, multi-line work, a non-math task, an ambiguous symbol, missing instructions and a circled printed phrase. Record transcription accuracy, whether the chosen action was appropriate, and whether the solution was correct as separate observations. Review failures before enabling automatic suggestions.
 2. **State and placement.** Implement per-page state and preview placement with fixture responses. Verify page turns, resizing, high-DPI displays, undo, clear, narrow margins, scanned diagrams, and a completely full page. Confirm student ink survives and automatic placement never covers occupied content.
 3. **Opt-in integration.** Connect the watcher, backend, preview and clarification flow behind a default-off feature flag. Exercise out-of-order responses, continued writing, provider failure, dismissal, retry, and replacing the document. Run the existing backend and browser regressions, especially silent mark sharing and voice interruption.
-4. **Real-device rehearsal.** On the target stylus device, solve a handwritten task, inspect its transcription, accept the solution, turn the page, return, and undo it. Repeat with an ambiguous symbol and during a Live call. Verify the student can resolve uncertainty and finish without losing ink, hearing an unsolicited response or accepting stale content. Record latency and requests per completed task before enabling the feature for judges.
+4. **Real-device rehearsal.** On the target stylus device, solve a handwritten task, inspect its transcription, accept the solution, turn the page, return, and undo it. Repeat with an ambiguous symbol and during a Live call. Verify the student can resolve uncertainty and finish without losing ink, hearing an unsolicited response or accepting stale content. Record latency and requests per completed task before releasing this feature to students.
 
 The first implementation checkpoint is the recognition spike. The existing Live key check verifies access to the voice model; the proposed silent model and its structured math output need their own verification.

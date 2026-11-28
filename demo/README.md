@@ -1,29 +1,8 @@
 # Notelyzer — Hackathon Demo Slice
 
-A trimmed, working proof of the Notelyzer core loop (Architecture v2.4,
-`../plan/AI_Study_Workspace_Project_Architecture.md`):
+Open a PDF or photo of your notes, select a passage or circle an equation, and ask the tutor about it while you read. Gemini speaks and the tutor panel displays its reply. [Demo features and remaining work](DEMO_PLAN.md)
 
-> upload a document → see its pages → ask questions with page-anchored context →
-> hear Gemini answer while you continue reading and marking the page.
-
-Backend: FastAPI + PyMuPDF + Gemini Live token issuance. Frontend: vanilla ES
-modules, PDF.js (vendored), KaTeX (CDN) — no build step.
-
-## Layout note (deviation from Spec §6 / plan paths)
-
-Per owner directive (`2219a4a`), the backend uses a **layered layout** instead
-of the plan's `app/`-package layout:
-
-| Plan path | Actual path |
-|---|---|
-| `demo/backend/app/main.py` | `demo/backend/app.py` |
-| `demo/backend/app/config.py` | `demo/backend/config.py` |
-| `demo/backend/app/api/documents.py` | `demo/backend/controller/documents_controller.py` |
-| `demo/backend/app/api/tutor.py` | `demo/backend/controller/tutor_controller.py` |
-| `demo/backend/app/services/X.py` | `demo/backend/service/X.py` |
-| `demo/backend/app/data/uploads/…` | `demo/backend/data/uploads/…` |
-
-Models live in `demo/backend/models/`. Everything else matches the plan.
+FastAPI serves the API and frontend from [backend/app.py](backend/app.py). The backend uses PyMuPDF for text extraction and keeps its routes, services, and request models under `backend/controller/`, `backend/service/`, and `backend/models/`. The frontend uses vanilla JavaScript modules, vendored PDF.js, and KaTeX from a CDN.
 
 ## Run it
 
@@ -50,36 +29,31 @@ Gemini speaks and the tutor panel displays the answer. **End call** releases
 the microphone. Typed questions can start a session with the microphone off.
 Use localhost or HTTPS for browser microphone and AudioWorklet support.
 
-### Frontend-only static server (optional)
-
-The frontend is served by the backend at `/` (mounted after the API routers).
-For pure-frontend iteration you can serve `demo/frontend` with any static
-server on another port — CORS is open in dev — but same-origin is the demo path.
+On a phone or tablet, pinch to zoom and collapse the conversation for more reading space. On desktop, use Ctrl/⌘ + wheel to zoom. **Undo** removes the last stroke. Turning the page clears its ink. **Close document** ends the session and returns to the upload screen.
 
 ## Tests
 
+Run both suites from the repository root in PowerShell.
+
 ```powershell
-cd demo/backend
-.\.venv\Scripts\python.exe -m pytest tests -v
+.\demo\backend\.venv\Scripts\python.exe -m pytest demo/backend/tests -q
+$testFiles = (Get-ChildItem demo/frontend/tests -Filter '*.test.cjs').FullName
+node --test @testFiles
 ```
 
-All LLM calls are mocked in tests (hermetic; SKILL.md §4). Suite covers:
-upload type detection (first bytes), encrypted/corrupt PDF rejection, unicode
-filenames, oversize cap, SSE delta/done/error shapes, model fallback retry,
-±1-page context window, history trim to 6 turns, usage/cost aggregation, and
-an E2E upload → ask → history smoke (`tests/test_e2e.py`).
+The Python suite exercises uploads, HTTP tutoring, token issuance, and speech endpoints with simulated providers. Set `LIVE_TEST_BROWSER` to a local Chrome or Edge executable to include the optional browser scenario. The Node suite covers viewer gestures, ink input, connection status, and upload startup. [Verified results and known browser fixture issue](DEMO_PLAN.md#delivery-and-remaining-checks)
 
 ## API quick reference
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | liveness |
-| POST | `/api/documents/upload` | multipart `file` → `{document_id, doc_type, page_count, pages[]}` |
-| GET | `/api/documents/{id}/file` | original/normalized file |
-| POST | `/api/tutor/ask` | SSE stream: `delta` … `done` / `error` |
-| POST | `/api/tutor/ask-crop` | multipart crop + metadata (pen mark) → same SSE stream via the vision model |
+| POST | `/api/documents/upload` | multipart `file` → `{document_id, filename, doc_type, page_count, pages[]}` |
+| GET | `/api/documents/{id}/file` | original uploaded file |
+| POST | `/api/tutor/ask` | HTTP tutor answer via server-sent events (`delta`, `done`, or `error`) |
+| POST | `/api/tutor/ask-crop` | HTTP tutor answer for a multipart crop, using vision when configured or supplied text under the mark otherwise |
 | POST | `/api/voice/transcribe` | multipart audio (webm/m4a/wav/…) → `{"text"}` |
-| POST | `/api/voice/speak` | `{"text"}` → mp3 audio bytes |
+| POST | `/api/voice/speak` | text to MP3 (OpenRouter) or WAV (Gemini TTS) |
 | POST | `/api/voice/live-token` | one-use Gemini Live credential for the browser demo |
 | GET | `/api/usage` | `{requests, total_input_tokens, total_output_tokens, estimated_cost_usd}` |
 
@@ -93,17 +67,4 @@ Changing pages updates context in the same call. Opening another document ends i
 The legacy tutor and voice HTTP routes remain available to API callers.
 `/api/usage` reports the legacy tutor requests only.
 
-## Known demo deviations (expire after graduation)
-
-| Area | Spec | Demo |
-|---|---|---|
-| Storage | SQLite + SQLAlchemy | In-memory dict + filesystem uploads |
-| Sessions | Cookie/login sessions | One fixed demo session `demo` |
-| Scanned pages | Lazy OCR (§8.3) | Rendered page image shared with Gemini |
-| Voice | Backend STT/TTS and voice commands (§5.5) | One Gemini Live session with automatic turn detection and interruption |
-| Watcher | Full §4.2 | One ink canvas, undo/clear, clustered marks, selection sharing and optional Explain pills |
-| Math canvas / quiz / FTS5 search | Core features | Out of scope |
-| History store | SQLite | In-memory, process lifetime |
-| Backend layout | `app/` package (Spec §6) | Layered `controller/ service/ models/` (owner directive) |
-| PDF.js standard fonts / cMaps | full dist | Not vendored — PDFs with non-embedded standard fonts render with system fallbacks; text layer unaffected |
-| Zoom / pan / ink tools | Spec §4.1 | Not in demo — fit-width render + page nav only |
+Scanned pages supply visual context through the rendered page or a marked crop. PDF text selection requires an embedded text layer. The bundled PDF.js distribution includes the renderer, worker, and text-layer CSS. PDFs that rely on external standard fonts or character maps may render differently. [Planned reader and storage features](DEMO_PLAN.md#planned-beyond-the-demo)

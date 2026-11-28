@@ -1,0 +1,66 @@
+"""Application configuration.
+
+Every value is read from an environment variable with a sensible default, so
+the same code runs locally and in the demo environment without changes.
+Model IDs and the API key live only in the environment / .env file, never in
+code.
+"""
+import os
+from pathlib import Path
+
+
+def load_env_file(path: str | Path) -> None:
+    """Minimal .env loader (stdlib only).
+
+    uvicorn does not read ``.env`` itself and the demo has no dotenv
+    dependency, so Settings loads ``backend/.env`` at import. KEY=VALUE and
+    ``#`` comment lines; values may be single/double quoted. Existing
+    environment variables always win over the file.
+    """
+    env_path = Path(path)
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_BACKEND_ROOT = Path(__file__).resolve().parent
+load_env_file(_BACKEND_ROOT / ".env")
+
+
+def _env(name: str, default: str) -> str:
+    """Return an env var's value, treating an empty string as unset."""
+    return os.environ.get(name) or default
+
+
+class Settings:
+    """Notelyzer settings (Spec §3.2 fast-tier prices)."""
+
+    OPENROUTER_API_KEY: str = _env("OPENROUTER_API_KEY", "")
+    OPENROUTER_BASE_URL: str = _env("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+    FAST_MODEL: str = _env("FAST_MODEL", "")
+    FAST_MODEL_FALLBACK: str = _env("FAST_MODEL_FALLBACK", "")
+    STT_MODEL: str = _env("STT_MODEL", "")
+    TTS_MODEL: str = _env("TTS_MODEL", "")
+    TTS_VOICE: str = _env("TTS_VOICE", "")
+    VISION_MODEL: str = _env("VISION_MODEL", "")
+    # Voice TTS provider: "openrouter" (default) or "gemini" (Google origin
+    # source, gemini-3.8 TTS with its own GEMINI_API_KEY).
+    TTS_PROVIDER: str = _env("TTS_PROVIDER", "openrouter")
+    GEMINI_API_KEY: str = _env("GEMINI_API_KEY", "")
+    GEMINI_TTS_MODEL: str = _env("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")
+    GEMINI_TTS_VOICE: str = _env("GEMINI_TTS_VOICE", "Kore")
+    HISTORY_TURNS: int = int(_env("HISTORY_TURNS", "6"))
+    MAX_UPLOAD_MB: int = int(_env("MAX_UPLOAD_MB", "50"))
+    PRICE_IN_PER_M: float = float(_env("PRICE_IN_PER_M", "0.50"))
+    PRICE_OUT_PER_M: float = float(_env("PRICE_OUT_PER_M", "3.00"))
+
+
+settings = Settings()

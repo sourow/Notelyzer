@@ -2,7 +2,9 @@
 
 **Event:** Idea to Unicorn · **Record updated:** November 21, 2026 (Asia/Dhaka) · **Demo revision:** [`d315c7f`](https://github.com/sourow/Notelyzer/commit/d315c7f1f8a10068dc6375a27dca4f3cc92586a3)
 
-This is the handoff for resuming the preliminary submission. **Portal snapshot** means the owner pasted a score or field state from the form. **Draft** means we prepared the answer in conversation; saving it to the portal is unconfirmed. The first-person answers below can be pasted into the form. The live demo is the basis for technical claims. The [hackathon tracker](HACKATHON_PROGRESS.md) also describes features considered before the live demo shipped.
+**Archive update, November 28, 2026.** The owner confirmed acceptance of the Idea to Unicorn preliminary. This record preserves the November 21 snapshot and the evidence for that team entry. Its video, 190-point scorecard and four development prompts belong to Idea to Unicorn. The individual Zero to Launch entry has its own rules and prompt. [Current tracker](HACKATHON_PROGRESS.md) · [Zero to Launch checklist](ZERO_TO_LAUNCH.md)
+
+Below, **Portal snapshot** means the owner pasted a score or field state from the form. **Draft** identifies first-person wording prepared for the form. The prototype at the revision above supplies the technical evidence.
 
 ## 1. Resume here
 

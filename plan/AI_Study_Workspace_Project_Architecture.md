@@ -1,4 +1,6 @@
-# Notlyzer — AI Study Workspace Project Architecture
+# Notelyzer — AI Study Workspace Project Architecture
+
+This document describes the full product target. The frozen Idea to Unicorn demo already includes live voice, ink, and gesture zoom. SQLite sessions, OCR, full-text search, and dedicated math tools remain backlog items. New development happens outside `demo/`. The individual Zero to Launch prompt specifies the smaller product to build in 60 minutes. [Demo implementation](../demo/DEMO_PLAN.md) · [Sprint scope](ZERO_TO_LAUNCH.md)
 
 **Version:** 2.4 (API-Powered, OpenRouter & Live Watcher Enhanced)  
 **Architecture Target:** High-Speed, Multimodal Cloud/API Prototype (Optimized for Hackathon & Production Scale)  
@@ -11,7 +13,7 @@
 
 The application is not a conventional PDF chatbot. The document and the student's working area are the central interface. The AI operates as an intelligent observer ("Live Watcher") inside the workspace.
 
-A student can:
+The full workspace is designed to support these student activities.
 
 1. **Upload study materials in any format:** Digital PDFs, scanned lecture notes, textbook page photos (`.jpg`, `.png`), or blank scratchpads.
 2. **Interact naturally with mouse or stylus:** Select digital text with mouse, or highlight, circle, and annotate with an S-Pen or Apple Pencil.
@@ -21,11 +23,11 @@ A student can:
 
 ### Design Principles
 
-- **Instant Latency (< 2s to first streamed token):** Cloud multimodal models served through OpenRouter are streamed token by token, so the student sees the answer start within about 2 seconds even when a stronger model is used. Essential for high-impact live demos and smooth user experience.
+- **Response-time target.** Aim for under two seconds to the first visible answer token. Measure on the deployed product with its selected provider before reporting achieved latency.
 - **Layered Inking:** Keep original document content completely separate from stylus ink and highlighter strokes for non-destructive visual diffing.
 - **Grounded & Contextual:** Answers are anchored to the active page and the student's exact visual selection or stroke bounding box.
 - **Student Remains in Control:** Never silently replace or overwrite the student's work; AI continuations and hints appear in a dedicated panel.
-- **Bilingual by Nature:** Fluent English, Bangla, and Banglish comprehension and speech out of the box.
+- **Language roadmap.** The full design includes Bangla and Banglish. English is the initial voice target (§9.1).
 
 ---
 
@@ -111,7 +113,7 @@ flowchart TD
 
 ### 3.2 Chosen Models & Cost Budget
 
-Verified against the OpenRouter catalog on 2026-11-13. All IDs live in `.env` (Section 3.1) — these are starting picks, not hard-coded constants. Preview-model IDs rotate over time, which is exactly why the fallback chain exists.
+Historical estimates for the November 13, 2026 OpenRouter design. The table and example budget illustrate the assumptions used at that time. Verify model availability and prices for the declared stack before budgeting a new build. The frozen browser demo uses Gemini Live.
 
 | Role | Model (`.env` key) | Price (per M tokens) | Why |
 | :--- | :--- | :--- | :--- |
@@ -281,7 +283,7 @@ flowchart LR
    - *"Verify every line algebraically."*
    - *"If a mistake occurs, pinpoint the exact step and explain why."*
    - *"Show the correct next step in clean LaTeX."*
-4. Output is rendered with KaTeX in the tutor panel in under 2 seconds.
+4. Render the output with KaTeX in the tutor panel. Measure response time against the first-token target in §1.
 
 ### 5.5 Flow 5: Voice Interaction
 
@@ -435,14 +437,14 @@ Open items and lessons, kept visible so they are not forgotten. Move items here 
 ### 9.1 Design gaps
 
 - **Pan & zoom** — resolved: full viewport design in Section 4.1 (state, gestures, zoom-at-cursor, clamping, post-gesture re-render, watcher and pill interaction).
-- **Model IDs & cost budget** — resolved: starting picks, live prices and the per-question estimate in Section 3.2.
+- **Model IDs and cost budget.** Section 3.2 records the model shortlist and estimated costs for the November 13 design.
 - **Bangla / Banglish voice handling** — deferred by owner decision (2026-11-13): voice is English-only for now. The STT/TTS picks in 3.2 are English-first; revisit this item if multilingual voice becomes a requirement.
 
 ### 9.2 Engineering quality
 
-- **No test strategy.** Define the minimum: unit tests for the crop pipeline (bounds, padding, blending), API contract tests for multipart uploads (crops, audio), and one end-to-end smoke test (upload → mark → pill → answer). The project's SKILL.md requires tests for every change — the plan should say what will be tested.
+- **Full-product tests.** Cover crop bounds and blending, upload contracts and the path from marking a page to receiving an answer. The demo has its own regression results. The competition checklist specifies the checks for the new build. [Demo results](../demo/DEMO_PLAN.md#delivery-and-remaining-checks) · [Sprint acceptance](ZERO_TO_LAUNCH.md#if-invited-to-the-final)
 - **Rate limiting & answer caching are one-line bullets.** Pick a concrete mechanism (for example, per-session middleware plus a hash-keyed in-memory cache) before implementing, so they do not get skipped under pressure.
-- **No deployment/demo plan.** Decide where the app runs (localhost, LAN, or a tunnel), and prepare for the failure mode of the API key hitting its quota mid-demo: fallback model configured, plus a recorded fallback demo.
+- **Deployment.** The demo handoff records its Render configuration. The new sprint build needs a declared host with signed-out public routes and a labeled, interactive sample if the provider is unavailable. [Demo hosting record](PRELIMINARY_SUBMISSION.md#8-links-deployment-and-demo-evidence) · [Sprint checks](ZERO_TO_LAUNCH.md)
 
 ### 9.3 Documentation hygiene
 

@@ -1,5 +1,7 @@
 # Demo-grade Live Watcher — short design (2026-11-20)
 
+> **Historical design.** This describes the first watcher implementation. The current browser shares marks through Gemini Live and supports hands-free interruption and gesture zoom. See the [current demo plan](../../../demo/DEMO_PLAN.md).
+
 **Why:** Owner wants the DOCUMENT_WATCHER_SPEC v1.3 vision working in the
 demo: AI live-watches the PDF, sees pen marks/selections, answers by voice
 live. Approach 1 chosen (demo-grade slice; full v1.3 stays the graduation

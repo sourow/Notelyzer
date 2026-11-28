@@ -1,87 +1,20 @@
-# Notelyzer — Demo, Live Watcher & API Setup Plan
+# Demo setup and AI provider routing
 
-## 1. Direct Answer: Is the Dual System Built or Do We Have to Edit the Codebase?
+**Idea to Unicorn demo reference, November 28, 2026.** These settings document the frozen implementation at `4c426ea`. The individual Zero to Launch build starts in a fresh project with its own tool declaration. [Entry checklist](ZERO_TO_LAUNCH.md)
 
-**No, the dual system is NOT currently built into the codebase.**
-Both the Chatbot (`/api/tutor/ask`) and the Live Watcher (`/api/tutor/ask-crop`) currently share the **exact same single client** in `demo/backend/service/ai_service.py`:
-```python
-def _get_client() -> openai.OpenAI:
-    global _client
-    if _client is None:
-        _client = openai.OpenAI(
-            base_url=settings.OPENROUTER_BASE_URL,
-            api_key=settings.OPENROUTER_API_KEY,
-        )
-    return _client
-```
-To split them so that Chatbot uses OpenRouter while Live Watcher uses Google AI Studio, **we would have to edit the codebase** (`ai_service.py`, `config.py`, and `tutor_controller.py`).
+The browser tutor uses one Gemini Live session for typed questions, spoken questions, and the **Explain selection** and **Explain mark** actions. To run the workspace locally, set `GEMINI_API_KEY` on the backend using a Google project with access to the configured `gemini-3.8-live` model. FastAPI serves both the workspace and its API. Microphone capture requires localhost or HTTPS. [Run instructions](../demo/README.md#run-it) · [Demo plan](../demo/DEMO_PLAN.md)
 
-Per your clear condition:
-> *"if we need to edit the codebase we dont need the dual system"*
+## Browser and HTTP settings
 
-**Therefore, we do NOT need the dual system.**
+| Caller | Route | Configuration and behavior |
+|---|---|---|
+| Browser workspace | `POST /api/voice/live-token`, then a direct Gemini WebSocket | The backend uses `GEMINI_API_KEY` to issue a single-use credential. The browser sends the current page image, nearby text, selection changes, and marked regions to the open session. Questions request spoken answers with a streamed reply transcript. |
+| HTTP text tutor | `POST /api/tutor/ask` | Uses `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY`, and `FAST_MODEL`. Set `FAST_MODEL_FALLBACK` for a second attempt if the primary provider fails before streaming begins. |
+| HTTP crop tutor | `POST /api/tutor/ask-crop` | Shares the text tutor’s base URL and key. With `VISION_MODEL` configured, it sends the crop to that model. With the setting empty, it sends a text question with any supplied text under the mark to `FAST_MODEL`. |
+| HTTP audio clients | `POST /api/voice/transcribe` and `POST /api/voice/speak` | Transcription uses the configured OpenRouter-compatible audio endpoint and `STT_MODEL`. Speech synthesis uses `TTS_MODEL` for MP3, or `TTS_PROVIDER=gemini` with the Google key for WAV. |
 
----
+Changing the HTTP model settings affects callers of those routes. Browser questions and watcher updates continue to use Gemini Live. If Live disconnects, the user starts a new session. The usage endpoint aggregates completed HTTP text and crop requests. [HTTP tutor](../demo/backend/controller/tutor_controller.py) · [Voice controller](../demo/backend/controller/voice_controller.py) · [Browser session](../demo/frontend/assets/js/voice-controls.js)
 
-## 2. The Two Zero-Code-Change Approaches
+## Checking the public demo
 
-Both of the following options work **right now with 0 code changes** — only setting values in `demo/backend/.env`:
-
-### Option A (Recommended): 100% Google AI Studio Gemini (Zero Code Edits)
-Google AI Studio provides a drop-in OpenAI-compatible REST endpoint.
-Because `ai_service.py` uses the standard OpenAI SDK client, you can route **both Chat and Live Watcher Vision** directly through Google AI Studio without touching a single line of Python code:
-
-```dotenv
-# Point the backend client directly to Google AI Studio's OpenAI endpoint:
-OPENROUTER_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-OPENROUTER_API_KEY=AIzaSy...your_google_ai_studio_key_here
-
-# Both Chat and Live Watcher use Gemini Flash:
-FAST_MODEL=gemini-2.5-flash
-FAST_MODEL_FALLBACK=gemini-2.0-flash
-VISION_MODEL=gemini-2.5-flash
-
-# Voice TTS uses the same Google key:
-TTS_PROVIDER=gemini
-GEMINI_API_KEY=AIzaSy...your_google_ai_studio_key_here
-GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts
-GEMINI_TTS_VOICE=Kore
-```
-- **Codebase edits:** 0
-- **Keys needed:** Just 1 key (Google AI Studio)
-
----
-
-### Option B: 100% OpenRouter (Zero Code Edits)
-Use OpenRouter for both Chatbot and Live Watcher Vision:
-
-```dotenv
-OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
-OPENROUTER_API_KEY=sk-or-v1-...your_openrouter_key_here
-
-# Free chat model:
-FAST_MODEL=google/gemini-2.0-flash-exp:free
-FAST_MODEL_FALLBACK=meta-llama/llama-3.3-70b-instruct:free
-
-# Free multimodal vision model for Live Watcher marks:
-VISION_MODEL=nvidia/nemotron-3.5-super-vl:free
-
-# Voice TTS via Gemini (separate key) or OpenRouter Fish Audio:
-TTS_PROVIDER=gemini
-GEMINI_API_KEY=AIzaSy...your_gemini_key_here
-GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts
-GEMINI_TTS_VOICE=Kore
-```
-- **Codebase edits:** 0
-
----
-
-## 3. Current Live Watcher Status Summary
-
-- **Layered Canvases:** Document Layer 0, PDF text layer Layer 0T, Ink Canvas Layer 1b.
-- **Stylus / Mouse Capture:** Pen and highlighter drawing with palm rejection.
-- **Idle Debounce & Clustering:** Groups marks within 60px; idle pause (~1.5s pen / ~1.0s highlighter) triggers the `[💡 Explain mark]` smart pill.
-- **Crop Generation & Text Extraction:** Merges canvas pixels and extracts underlying PDF spans.
-- **Backend Multimodal Streaming:** `POST /api/tutor/ask-crop` receives the PNG crop and streams the answer via SSE.
-- **Formulas & Voice Output:** KaTeX math formula rendering and sentence-by-sentence spoken TTS.
-- **Tests:** 62/62 tests passing.
+The [submission record](PRELIMINARY_SUBMISSION.md#8-links-deployment-and-demo-evidence) contains the recorded Render configuration. To verify a deployment, open its HTTPS URL in a signed-out browser, check `/api/health`, upload a PDF, and ask about a selection. Start a call, circle a new region, interrupt the reply, and turn the page. End the call and confirm the microphone is released. The [demo plan](../demo/DEMO_PLAN.md#delivery-and-remaining-checks) records which checks have run against the current revision.
