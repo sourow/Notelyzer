@@ -143,3 +143,8 @@
 {"ts": 1795271198.8537903, "model": "nvidia/nemotron-3.5-lightning:free", "input_tokens": 1, "output_tokens": 1, "cost_usd": 3.5e-06}
 {"ts": 1795271199.2495677, "model": "nvidia/nemotron-3.5-lightning:free", "input_tokens": 21, "output_tokens": 7, "cost_usd": 3.15e-05}
 {"ts": 1795271199.2740972, "model": "nvidia/nemotron-3.5-lightning:free", "input_tokens": 21, "output_tokens": 7, "cost_usd": 3.15e-05}
+{"ts": 1796051151.7274199, "model": "fast-model", "input_tokens": 5, "output_tokens": 1, "cost_usd": 5.5e-06}
+{"ts": 1796051151.7720087, "model": "nvidia/nemotron-3.5-lightning:free", "input_tokens": 10, "output_tokens": 5, "cost_usd": 2e-05}
+{"ts": 1796051151.7871866, "model": "nvidia/nemotron-3.5-lightning:free", "input_tokens": 1, "output_tokens": 1, "cost_usd": 3.5e-06}
+{"ts": 1796051151.8855424, "model": "nvidia/nemotron-3.5-lightning:free", "input_tokens": 21, "output_tokens": 7, "cost_usd": 3.15e-05}
+{"ts": 1796051151.8907955, "model": "nvidia/nemotron-3.5-lightning:free", "input_tokens": 21, "output_tokens": 7, "cost_usd": 3.15e-05}

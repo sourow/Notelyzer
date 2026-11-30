@@ -1,0 +1,1672 @@
+{
+  "backend/app.py": {
+    "mtime": 1795271078.8899434,
+    "seen": 1795929928.3879137,
+    "ast_hash": "742cdd58ec729f7e22028b904c9be70c",
+    "semantic_hash": "742cdd58ec729f7e22028b904c9be70c"
+  },
+  "backend/check_gemini_key.mjs": {
+    "mtime": 1795194363.4871686,
+    "seen": 1795929928.3884234,
+    "ast_hash": "3f992a53f70e46a369135303b2bcb073",
+    "semantic_hash": "3f992a53f70e46a369135303b2bcb073"
+  },
+  "backend/config.py": {
+    "mtime": 1795162365.979769,
+    "seen": 1795929928.3890777,
+    "ast_hash": "b0c10b340a96b516fa02e1c1dfd267e9",
+    "semantic_hash": "b0c10b340a96b516fa02e1c1dfd267e9"
+  },
+  "backend/conftest.py": {
+    "mtime": 1795112128.7338028,
+    "seen": 1795929928.3893015,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "backend/controller/__init__.py": {
+    "mtime": 1795112128.7347963,
+    "seen": 1795929928.3894668,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "backend/controller/documents_controller.py": {
+    "mtime": 1795888779.4651706,
+    "seen": 1795929928.3896608,
+    "ast_hash": "33c7c913f99429037991a92a400c26dc",
+    "semantic_hash": "33c7c913f99429037991a92a400c26dc"
+  },
+  "backend/controller/tutor_controller.py": {
+    "mtime": 1795123486.463919,
+    "seen": 1795929928.389851,
+    "ast_hash": "686b43e3f7dc5d624caea5cdf9c20a45",
+    "semantic_hash": "686b43e3f7dc5d624caea5cdf9c20a45"
+  },
+  "backend/controller/voice_controller.py": {
+    "mtime": 1795193589.1740346,
+    "seen": 1795929928.390032,
+    "ast_hash": "d56f3bfd501a906d5ac1cb596b2ee0cd",
+    "semantic_hash": "d56f3bfd501a906d5ac1cb596b2ee0cd"
+  },
+  "backend/data/uploads/demo/003e14b3180c/pages.json": {
+    "mtime": 1795035502.5199454,
+    "seen": 1795929928.3902082,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/0135223092d2/pages.json": {
+    "mtime": 1795048464.9111073,
+    "seen": 1795929928.3902137,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/0816b37e60f2/pages.json": {
+    "mtime": 1795045086.0115905,
+    "seen": 1795929928.3902187,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/081bfbcd3ae1/pages.json": {
+    "mtime": 1795079856.243335,
+    "seen": 1795929928.3902242,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/0960d1026f43/pages.json": {
+    "mtime": 1795039638.623183,
+    "seen": 1795929928.390228,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/0c26b74f8ede/pages.json": {
+    "mtime": 1795037493.075863,
+    "seen": 1795929928.3902314,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/0d6630861bde/pages.json": {
+    "mtime": 1795194938.6186266,
+    "seen": 1795929928.390235,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/0d85b5993982/pages.json": {
+    "mtime": 1795045374.4997332,
+    "seen": 1795929928.390239,
+    "ast_hash": "2e0661efb119e64b9f8fc1c1b381e5ba",
+    "semantic_hash": "2e0661efb119e64b9f8fc1c1b381e5ba",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/0de7393ae3f7/pages.json": {
+    "mtime": 1795048826.7715695,
+    "seen": 1795929928.390242,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/1123e7cd8445/pages.json": {
+    "mtime": 1795195152.058993,
+    "seen": 1795929928.3902454,
+    "ast_hash": "45eccc555874d6626a0230a77f108681",
+    "semantic_hash": "45eccc555874d6626a0230a77f108681",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/118eac8a9df1/pages.json": {
+    "mtime": 1795037532.4248075,
+    "seen": 1795929928.3902488,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/1297a68f0c06/pages.json": {
+    "mtime": 1795037532.2453506,
+    "seen": 1795929928.3902519,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/1586b9d5e499/pages.json": {
+    "mtime": 1795025692.0637293,
+    "seen": 1795929928.3902552,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/17b214f642b6/pages.json": {
+    "mtime": 1795267638.3410974,
+    "seen": 1795929928.390258,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/198159592adb/pages.json": {
+    "mtime": 1795193853.7390904,
+    "seen": 1795929928.3902638,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/19eff4422b47/pages.json": {
+    "mtime": 1795035502.37077,
+    "seen": 1795929928.390267,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/1b44483f0ed3/pages.json": {
+    "mtime": 1795076681.082906,
+    "seen": 1795929928.3902702,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/1b98964d4864/pages.json": {
+    "mtime": 1795193676.074607,
+    "seen": 1795929928.3902733,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/1d97b6ddb474/pages.json": {
+    "mtime": 1795267642.0774856,
+    "seen": 1795929928.3902764,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/1dc2156ba3a7/pages.json": {
+    "mtime": 1795047928.3519816,
+    "seen": 1795929928.3902798,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/1dcc5b931ef3/pages.json": {
+    "mtime": 1795268825.3237936,
+    "seen": 1795929928.3902829,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/1e78859bf7bc/pages.json": {
+    "mtime": 1795165540.4352572,
+    "seen": 1795929928.3902855,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/20a6a492d64f/pages.json": {
+    "mtime": 1795025595.8636057,
+    "seen": 1795929928.3902886,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/20d549369ff6/pages.json": {
+    "mtime": 1795194938.5503776,
+    "seen": 1795929928.390292,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/20ea9e565849/pages.json": {
+    "mtime": 1795165036.2933338,
+    "seen": 1795929928.390295,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2157b268d3e9/pages.json": {
+    "mtime": 1795123620.0461895,
+    "seen": 1795929928.3902981,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/21f9c1fd9fe5/pages.json": {
+    "mtime": 1795270384.5622468,
+    "seen": 1795929928.3903012,
+    "ast_hash": "99303c1174e4ea946b7c3c680ae1efdd",
+    "semantic_hash": "99303c1174e4ea946b7c3c680ae1efdd",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2384bd9e9555/pages.json": {
+    "mtime": 1795025692.0727816,
+    "seen": 1795929928.390304,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/244eca7dd3f7/pages.json": {
+    "mtime": 1795039290.8452916,
+    "seen": 1795929928.3903074,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/245e266aec74/pages.json": {
+    "mtime": 1795268824.881735,
+    "seen": 1795929928.39031,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2484eb238665/pages.json": {
+    "mtime": 1795039329.8760126,
+    "seen": 1795929928.3903127,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2564201f9163/pages.json": {
+    "mtime": 1795037506.4998448,
+    "seen": 1795929928.390316,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/26fe715d6a76/pages.json": {
+    "mtime": 1795038424.1084552,
+    "seen": 1795929928.390319,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2be8ef210144/pages.json": {
+    "mtime": 1795193676.4258516,
+    "seen": 1795929928.3903222,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2c84c8355a58/pages.json": {
+    "mtime": 1795038424.1404443,
+    "seen": 1795929928.390325,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2c90df618124/pages.json": {
+    "mtime": 1795037506.482148,
+    "seen": 1795929928.3903298,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2d37155f6e62/pages.json": {
+    "mtime": 1795044658.5519886,
+    "seen": 1795929928.3903332,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2dc44a1aaab3/pages.json": {
+    "mtime": 1795193784.0388799,
+    "seen": 1795929928.3903358,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2e4a8a071517/pages.json": {
+    "mtime": 1795025595.9366744,
+    "seen": 1795929928.3903394,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/2f079e05a0e2/pages.json": {
+    "mtime": 1795193676.3553653,
+    "seen": 1795929928.3903425,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/3042ed30c37e/pages.json": {
+    "mtime": 1795123619.99949,
+    "seen": 1795929928.3903458,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/30a7304e7ff0/pages.json": {
+    "mtime": 1795165036.2672765,
+    "seen": 1795929928.390349,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/333ba81b07fb/pages.json": {
+    "mtime": 1795124889.6474667,
+    "seen": 1795929928.3903515,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/339b589204d1/pages.json": {
+    "mtime": 1795037493.2393255,
+    "seen": 1795929928.3903546,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/33f23528e4a0/pages.json": {
+    "mtime": 1795112358.971364,
+    "seen": 1795929928.3903575,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/34ec023d7e02/pages.json": {
+    "mtime": 1795271204.5844095,
+    "seen": 1795929928.3903606,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/38130eb0c708/pages.json": {
+    "mtime": 1795122239.1334043,
+    "seen": 1795929928.390364,
+    "ast_hash": "7e36723b96a9749d5eced6b38c7abf9e",
+    "semantic_hash": "7e36723b96a9749d5eced6b38c7abf9e",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/38a6fe60e62f/pages.json": {
+    "mtime": 1795193853.7775002,
+    "seen": 1795929928.3903668,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/3a8e07ebc8c0/pages.json": {
+    "mtime": 1795187587.9631495,
+    "seen": 1795929928.390391,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/3c4212af0021/pages.json": {
+    "mtime": 1795037532.3666556,
+    "seen": 1795929928.3903952,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/3d7097a8adaf/pages.json": {
+    "mtime": 1795079856.3883567,
+    "seen": 1795929928.3903983,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/3e8248694c0d/pages.json": {
+    "mtime": 1795270287.608143,
+    "seen": 1795929928.3904014,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/3f392bc8a563/pages.json": {
+    "mtime": 1795272271.8771732,
+    "seen": 1795929928.390404,
+    "ast_hash": "7c177b773b8804d22556de8e74309f22",
+    "semantic_hash": "7c177b773b8804d22556de8e74309f22",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/4130408cbd75/pages.json": {
+    "mtime": 1795039638.718812,
+    "seen": 1795929928.3904076,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/421920c048d1/pages.json": {
+    "mtime": 1795269573.424306,
+    "seen": 1795929928.3904107,
+    "ast_hash": "99303c1174e4ea946b7c3c680ae1efdd",
+    "semantic_hash": "99303c1174e4ea946b7c3c680ae1efdd",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/42a8f2a1a1c7/pages.json": {
+    "mtime": 1795091043.5806837,
+    "seen": 1795929928.390414,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/489383bb03b2/pages.json": {
+    "mtime": 1795048826.963364,
+    "seen": 1795929928.3904169,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/48b79f8a3205/pages.json": {
+    "mtime": 1795267642.404674,
+    "seen": 1795929928.39042,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/49ba31025d9d/pages.json": {
+    "mtime": 1795187588.2136302,
+    "seen": 1795929928.3904228,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/4c11a8a80c05/pages.json": {
+    "mtime": 1795125107.895296,
+    "seen": 1795929928.390426,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/4c71fd6ce63f/pages.json": {
+    "mtime": 1795269823.851948,
+    "seen": 1795929928.3904295,
+    "ast_hash": "99303c1174e4ea946b7c3c680ae1efdd",
+    "semantic_hash": "99303c1174e4ea946b7c3c680ae1efdd",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/512e1a4d0cb4/pages.json": {
+    "mtime": 1795035502.3141584,
+    "seen": 1795929928.3904324,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/52a3b80b956a/pages.json": {
+    "mtime": 1795076680.817935,
+    "seen": 1795929928.3904352,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/53bcb1e60534/pages.json": {
+    "mtime": 1795039329.8352282,
+    "seen": 1795929928.390438,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/5487892354b8/pages.json": {
+    "mtime": 1795125107.9293134,
+    "seen": 1795929928.3904421,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/55d2c3e9c296/pages.json": {
+    "mtime": 1795076681.1097417,
+    "seen": 1795929928.3904455,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/55de85f9fe73/pages.json": {
+    "mtime": 1795124955.573852,
+    "seen": 1795929928.3904483,
+    "ast_hash": "1ee2f8c641b98d26e3360f74709bdb37",
+    "semantic_hash": "1ee2f8c641b98d26e3360f74709bdb37",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/55e5e5a46151/pages.json": {
+    "mtime": 1795048826.995353,
+    "seen": 1795929928.3904517,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/570bc8eabc7d/pages.json": {
+    "mtime": 1795195252.6566985,
+    "seen": 1795929928.3904545,
+    "ast_hash": "82470fcc1411e85daac7111e786ac139",
+    "semantic_hash": "82470fcc1411e85daac7111e786ac139",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/573ae2505494/pages.json": {
+    "mtime": 1795109756.3143344,
+    "seen": 1795929928.390458,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/580882ff4b9b/pages.json": {
+    "mtime": 1795025595.9457276,
+    "seen": 1795929928.3904612,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/58da03faee01/pages.json": {
+    "mtime": 1795037506.3713164,
+    "seen": 1795929928.3904648,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/58e3d4d839dd/pages.json": {
+    "mtime": 1795037506.4133978,
+    "seen": 1795929928.3904684,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/58ff50cae143/pages.json": {
+    "mtime": 1795165036.3964834,
+    "seen": 1795929928.3904715,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/5a4e36210b92/pages.json": {
+    "mtime": 1795043457.8358383,
+    "seen": 1795929928.3904743,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/5b234223dfe9/pages.json": {
+    "mtime": 1795193850.1513622,
+    "seen": 1795929928.3904774,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/5e446d264391/pages.json": {
+    "mtime": 1795041369.7822292,
+    "seen": 1795929928.3904803,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/602e650284af/pages.json": {
+    "mtime": 1795112357.9972346,
+    "seen": 1795929928.3904834,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/62fe2b5c63dd/pages.json": {
+    "mtime": 1795119148.5715373,
+    "seen": 1795929928.3904898,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/63f44c72384a/pages.json": {
+    "mtime": 1795124889.4201164,
+    "seen": 1795929928.390493,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/6676e6176a6b/pages.json": {
+    "mtime": 1795047928.4481094,
+    "seen": 1795929928.390496,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/6823bd41e478/pages.json": {
+    "mtime": 1795091043.4284215,
+    "seen": 1795929928.390499,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/686f01c1d342/pages.json": {
+    "mtime": 1795194562.3726962,
+    "seen": 1795929928.390502,
+    "ast_hash": "5dc77eabaef0541d2e9c0975af192dc9",
+    "semantic_hash": "5dc77eabaef0541d2e9c0975af192dc9",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/6929fb6a0b6a/pages.json": {
+    "mtime": 1795037532.2864156,
+    "seen": 1795929928.3905046,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/6b63a6cdd997/pages.json": {
+    "mtime": 1795195140.9085593,
+    "seen": 1795929928.3905077,
+    "ast_hash": "777a62bba344f838d6ab5ac722d232a2",
+    "semantic_hash": "777a62bba344f838d6ab5ac722d232a2",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/6facde4811b2/pages.json": {
+    "mtime": 1795193783.9634695,
+    "seen": 1795929928.3905106,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/70f446ff9f1e/pages.json": {
+    "mtime": 1795195158.812778,
+    "seen": 1795929928.3905137,
+    "ast_hash": "2a5026cff2fb366d51c0b6acba3264b1",
+    "semantic_hash": "2a5026cff2fb366d51c0b6acba3264b1",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/74d59c3dfccd/pages.json": {
+    "mtime": 1795270287.5058534,
+    "seen": 1795929928.3905165,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/76cec2036683/pages.json": {
+    "mtime": 1795123620.1422856,
+    "seen": 1795929928.3905196,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/7762e2f991c2/pages.json": {
+    "mtime": 1795123620.1721928,
+    "seen": 1795929928.3905225,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/77f9998f561b/pages.json": {
+    "mtime": 1795269563.3439586,
+    "seen": 1795929928.390525,
+    "ast_hash": "46cf84291602a29eaa652af0a434ded7",
+    "semantic_hash": "46cf84291602a29eaa652af0a434ded7",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/78bf7774b7c5/pages.json": {
+    "mtime": 1795187588.3819866,
+    "seen": 1795929928.390528,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/7a34db94aa98/pages.json": {
+    "mtime": 1795165540.6561823,
+    "seen": 1795929928.3905306,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/7a51b56bdb61/pages.json": {
+    "mtime": 1795269256.5537317,
+    "seen": 1795929928.3905337,
+    "ast_hash": "654ca011a9fbaa1401fff0f1a36fb785",
+    "semantic_hash": "654ca011a9fbaa1401fff0f1a36fb785",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/7aecf9006ef5/pages.json": {
+    "mtime": 1795112359.1342928,
+    "seen": 1795929928.3905368,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/7c918e7e12f3/pages.json": {
+    "mtime": 1795109756.4756114,
+    "seen": 1795929928.3905392,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/7e6860c24d59/pages.json": {
+    "mtime": 1795193779.242867,
+    "seen": 1795929928.390542,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/7e8636bb12f1/pages.json": {
+    "mtime": 1795123619.852485,
+    "seen": 1795929928.3905447,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/7efb65cee334/pages.json": {
+    "mtime": 1795119148.286069,
+    "seen": 1795929928.3905478,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/7fe65a946817/pages.json": {
+    "mtime": 1795290493.4802666,
+    "seen": 1795929928.3905504,
+    "ast_hash": "a768561f80ab02d4419606261916d163",
+    "semantic_hash": "a768561f80ab02d4419606261916d163",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/81c7622a8423/pages.json": {
+    "mtime": 1795048826.8198552,
+    "seen": 1795929928.3905532,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/82427c8d286b/pages.json": {
+    "mtime": 1795043457.819895,
+    "seen": 1795929928.390556,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/8344e05a594e/pages.json": {
+    "mtime": 1795091043.5394778,
+    "seen": 1795929928.390559,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/85079dc19cec/pages.json": {
+    "mtime": 1795079856.0869267,
+    "seen": 1795929928.390562,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/852e92b90b39/pages.json": {
+    "mtime": 1795193853.4412968,
+    "seen": 1795929928.390565,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/8552023fff5c/pages.json": {
+    "mtime": 1795267642.1547704,
+    "seen": 1795929928.3905675,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/867e6484623b/pages.json": {
+    "mtime": 1795045085.9472876,
+    "seen": 1795929928.3905704,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/8683a7622ab5/pages.json": {
+    "mtime": 1795119148.6108735,
+    "seen": 1795929928.3905737,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/887f5c28fa85/pages.json": {
+    "mtime": 1795270281.3997638,
+    "seen": 1795929928.3905768,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/88d8719094e0/pages.json": {
+    "mtime": 1795045085.931051,
+    "seen": 1795929928.39058,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/89bb963f6e93/pages.json": {
+    "mtime": 1795125108.0039003,
+    "seen": 1795929928.390583,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/8b2118fed1e6/pages.json": {
+    "mtime": 1795271248.177534,
+    "seen": 1795929928.3905861,
+    "ast_hash": "d32cc18d8d52e589368f751a208fe0af",
+    "semantic_hash": "d32cc18d8d52e589368f751a208fe0af",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/8c9d065233f5/pages.json": {
+    "mtime": 1795269680.2018428,
+    "seen": 1795929928.3905897,
+    "ast_hash": "99303c1174e4ea946b7c3c680ae1efdd",
+    "semantic_hash": "99303c1174e4ea946b7c3c680ae1efdd",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/8f0034653cab/pages.json": {
+    "mtime": 1795193514.8671074,
+    "seen": 1795929928.3905926,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/937eebb46f6f/pages.json": {
+    "mtime": 1795268825.2549186,
+    "seen": 1795929928.3905957,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/94fc8cd76b24/pages.json": {
+    "mtime": 1795194938.2961185,
+    "seen": 1795929928.3905983,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/9568871b38ed/pages.json": {
+    "mtime": 1795165036.4331355,
+    "seen": 1795929928.3906016,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/95a0be9f5495/pages.json": {
+    "mtime": 1795193515.0179415,
+    "seen": 1795929928.3906047,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/966c1809a6bf/pages.json": {
+    "mtime": 1795271290.3863373,
+    "seen": 1795929928.3906078,
+    "ast_hash": "d32cc18d8d52e589368f751a208fe0af",
+    "semantic_hash": "d32cc18d8d52e589368f751a208fe0af",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/984f692fe2b2/pages.json": {
+    "mtime": 1795044658.5043223,
+    "seen": 1795929928.390611,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/9bc031db6df6/pages.json": {
+    "mtime": 1795125108.021533,
+    "seen": 1795929928.390614,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/9bf32556a207/pages.json": {
+    "mtime": 1795270989.2179437,
+    "seen": 1795929928.3906171,
+    "ast_hash": "d32cc18d8d52e589368f751a208fe0af",
+    "semantic_hash": "d32cc18d8d52e589368f751a208fe0af",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/9da172a0b1ce/pages.json": {
+    "mtime": 1795187588.1817808,
+    "seen": 1795929928.39062,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/a063bd4c6fe1/pages.json": {
+    "mtime": 1795271204.2680378,
+    "seen": 1795929928.3906226,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/a3c7adaca2f3/pages.json": {
+    "mtime": 1795193514.666684,
+    "seen": 1795929928.3906257,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/a4a4a279e77d/pages.json": {
+    "mtime": 1795270287.2129667,
+    "seen": 1795929928.3906286,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/a4c77344a2d6/pages.json": {
+    "mtime": 1795043715.8946774,
+    "seen": 1795929928.3906314,
+    "ast_hash": "5174ae0940b6481692edd474f1a73b61",
+    "semantic_hash": "5174ae0940b6481692edd474f1a73b61",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/a80a83aa8703/pages.json": {
+    "mtime": 1795267642.4765563,
+    "seen": 1795929928.390634,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/a815f1bf9f1d/pages.json": {
+    "mtime": 1795039329.963322,
+    "seen": 1795929928.3906367,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/aa5db90f6b2a/pages.json": {
+    "mtime": 1795035502.5029917,
+    "seen": 1795929928.3906398,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/ac6f008dd759/pages.json": {
+    "mtime": 1795039329.9312787,
+    "seen": 1795929928.3906424,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/ad730dc7f178/pages.json": {
+    "mtime": 1795041369.717774,
+    "seen": 1795929928.390646,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/ae621955da79/pages.json": {
+    "mtime": 1795079856.4245014,
+    "seen": 1795929928.3906488,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/b0464bc01cea/pages.json": {
+    "mtime": 1795268824.969553,
+    "seen": 1795929928.3906515,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/b08fffcce506/pages.json": {
+    "mtime": 1795091043.3967593,
+    "seen": 1795929928.3906543,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/b1c136441af8/pages.json": {
+    "mtime": 1795091043.0141644,
+    "seen": 1795929928.3906574,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/b3094abadd54/pages.json": {
+    "mtime": 1795193672.4370234,
+    "seen": 1795929928.3906603,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/b4f9599e6471/pages.json": {
+    "mtime": 1795268820.937435,
+    "seen": 1795929928.3906631,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/b65d8401c87b/pages.json": {
+    "mtime": 1795193676.015113,
+    "seen": 1795929928.390666,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/b6f584565ed3/pages.json": {
+    "mtime": 1795037493.095863,
+    "seen": 1795929928.390669,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/b8dee9b9f310/pages.json": {
+    "mtime": 1795038424.2571979,
+    "seen": 1795929928.3906724,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/ba0e985a4176/pages.json": {
+    "mtime": 1795041369.7981057,
+    "seen": 1795929928.3906753,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/ba5186c61001/pages.json": {
+    "mtime": 1795112359.107713,
+    "seen": 1795929928.390678,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/ba7fcb9d7030/pages.json": {
+    "mtime": 1795193514.9007869,
+    "seen": 1795929928.390681,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/bb36582fe7bb/pages.json": {
+    "mtime": 1795043457.7399905,
+    "seen": 1795929928.3906841,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/bb9f41e4ae76/pages.json": {
+    "mtime": 1795194938.2568655,
+    "seen": 1795929928.390687,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/bd2535b20754/pages.json": {
+    "mtime": 1795117048.559113,
+    "seen": 1795929928.3906898,
+    "ast_hash": "5dc77eabaef0541d2e9c0975af192dc9",
+    "semantic_hash": "5dc77eabaef0541d2e9c0975af192dc9",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/bd88b39eaf6a/pages.json": {
+    "mtime": 1795119148.475787,
+    "seen": 1795929928.3906934,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/be0a08449ed6/pages.json": {
+    "mtime": 1795195256.5848725,
+    "seen": 1795929928.3906968,
+    "ast_hash": "d32cc18d8d52e589368f751a208fe0af",
+    "semantic_hash": "d32cc18d8d52e589368f751a208fe0af",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/c1c149fbd536/pages.json": {
+    "mtime": 1795119148.4456344,
+    "seen": 1795929928.3907,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/c738e92547de/pages.json": {
+    "mtime": 1795076680.9716847,
+    "seen": 1795929928.3907032,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/c824a102b922/pages.json": {
+    "mtime": 1795125107.7294972,
+    "seen": 1795929928.3907065,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/c98e62a008a0/pages.json": {
+    "mtime": 1795045086.0275526,
+    "seen": 1795929928.3907094,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/c9c29ca8c127/pages.json": {
+    "mtime": 1795038424.2333393,
+    "seen": 1795929928.3907125,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/c9f146eef191/pages.json": {
+    "mtime": 1795048826.8517447,
+    "seen": 1795929928.3907154,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/c9fadc94436d/pages.json": {
+    "mtime": 1795047928.373879,
+    "seen": 1795929928.3907187,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/ca2712d8183f/pages.json": {
+    "mtime": 1795270287.279056,
+    "seen": 1795929928.3907218,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/cab7b906f20d/pages.json": {
+    "mtime": 1795124889.7557783,
+    "seen": 1795929928.3907247,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/cb712c37a3dc/pages.json": {
+    "mtime": 1795025691.9435985,
+    "seen": 1795929928.3907275,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/cba61e3677bd/pages.json": {
+    "mtime": 1795047928.4481094,
+    "seen": 1795929928.3907304,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/d1c15287f863/pages.json": {
+    "mtime": 1795039290.7335012,
+    "seen": 1795929928.3907335,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/d262b96c2266/pages.json": {
+    "mtime": 1795112359.0002604,
+    "seen": 1795929928.3907363,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/d2d0fe9a4a53/pages.json": {
+    "mtime": 1795187588.3415043,
+    "seen": 1795929928.3907392,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/d3722e5149e3/pages.json": {
+    "mtime": 1795271204.1950834,
+    "seen": 1795929928.390746,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/d37c39303485/pages.json": {
+    "mtime": 1795122016.1987398,
+    "seen": 1795929928.3907492,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/d5fcb14ad118/pages.json": {
+    "mtime": 1795041369.6859403,
+    "seen": 1795929928.3907523,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/d7481bb0cb7c/pages.json": {
+    "mtime": 1795270899.1531048,
+    "seen": 1795929928.3907554,
+    "ast_hash": "ad114c4536f8b58df421899186c1bc8d",
+    "semantic_hash": "ad114c4536f8b58df421899186c1bc8d",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/d78a10c5442c/pages.json": {
+    "mtime": 1795109755.6244152,
+    "seen": 1795929928.390758,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/d8d006be967f/pages.json": {
+    "mtime": 1795076797.0527089,
+    "seen": 1795929928.3907611,
+    "ast_hash": "9eb84c543cdc46bbb700522cbac996f2",
+    "semantic_hash": "9eb84c543cdc46bbb700522cbac996f2",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/da08bc4b73b6/pages.json": {
+    "mtime": 1795076680.939826,
+    "seen": 1795929928.390764,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/db3f89ad8bda/pages.json": {
+    "mtime": 1795037493.2108536,
+    "seen": 1795929928.3907669,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/dc3f2f1f6ed8/pages.json": {
+    "mtime": 1795165540.6240942,
+    "seen": 1795929928.39077,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/de54d748432e/pages.json": {
+    "mtime": 1795193784.2600963,
+    "seen": 1795929928.390773,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/e05b0361df0c/pages.json": {
+    "mtime": 1795124889.7860498,
+    "seen": 1795929928.390776,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/e1a80990cbf3/pages.json": {
+    "mtime": 1795039290.711375,
+    "seen": 1795929928.3907788,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/e1b7ac9ad51d/pages.json": {
+    "mtime": 1795193514.9863496,
+    "seen": 1795929928.390782,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/e30b6851af39/pages.json": {
+    "mtime": 1795124889.6056755,
+    "seen": 1795929928.3907847,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/e457ce9ebfd5/pages.json": {
+    "mtime": 1795193784.318395,
+    "seen": 1795929928.3907876,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/e4e28017d423/pages.json": {
+    "mtime": 1795039638.6388905,
+    "seen": 1795929928.3907905,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/e96ccade2d3e/pages.json": {
+    "mtime": 1795122015.901879,
+    "seen": 1795929928.3907943,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/e977d506f618/pages.json": {
+    "mtime": 1795043457.7080877,
+    "seen": 1795929928.3907971,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/e9d1300b9aea/pages.json": {
+    "mtime": 1795165540.760003,
+    "seen": 1795929928.3907998,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/ed0e29c71972/pages.json": {
+    "mtime": 1795122016.052677,
+    "seen": 1795929928.3908026,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/ed73205ba2b2/pages.json": {
+    "mtime": 1795165035.3444026,
+    "seen": 1795929928.3908055,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/eef70a477618/pages.json": {
+    "mtime": 1795122016.0856996,
+    "seen": 1795929928.3908083,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/f0897bb9f189/pages.json": {
+    "mtime": 1795193853.4973967,
+    "seen": 1795929928.3908112,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/f15e91929c48/pages.json": {
+    "mtime": 1795039290.8294392,
+    "seen": 1795929928.3908136,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/f585519546ef/pages.json": {
+    "mtime": 1795271199.2242527,
+    "seen": 1795929928.3908167,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/f5c84148d31e/pages.json": {
+    "mtime": 1795194934.6848695,
+    "seen": 1795929928.3908193,
+    "ast_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "semantic_hash": "af88e96a434db2a7c581c139f56bccbe",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/f7a143538ad1/pages.json": {
+    "mtime": 1795165540.7751274,
+    "seen": 1795929928.3908224,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/f8700a46fb7a/pages.json": {
+    "mtime": 1795039638.702594,
+    "seen": 1795929928.3908253,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/f8a7d9136961/pages.json": {
+    "mtime": 1795122016.2327268,
+    "seen": 1795929928.3908284,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/f8adf205ab83/pages.json": {
+    "mtime": 1795269314.2565649,
+    "seen": 1795929928.390831,
+    "ast_hash": "d32cc18d8d52e589368f751a208fe0af",
+    "semantic_hash": "d32cc18d8d52e589368f751a208fe0af",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/f991803c9ffa/pages.json": {
+    "mtime": 1795271204.5117135,
+    "seen": 1795929928.3908336,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/f9da49288847/pages.json": {
+    "mtime": 1795044658.6320157,
+    "seen": 1795929928.3908365,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/fb0d3044b2b1/pages.json": {
+    "mtime": 1795269667.1877143,
+    "seen": 1795929928.3908393,
+    "ast_hash": "ad114c4536f8b58df421899186c1bc8d",
+    "semantic_hash": "ad114c4536f8b58df421899186c1bc8d",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/fb1685006bd1/pages.json": {
+    "mtime": 1795079856.2229164,
+    "seen": 1795929928.3908422,
+    "ast_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "semantic_hash": "9dab1db13f87e1d66597e4ca01937167",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/fd50c93e785c/pages.json": {
+    "mtime": 1795109756.44848,
+    "seen": 1795929928.3908448,
+    "ast_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "semantic_hash": "3dbbc2502c22d383dfa8ec7812c40a60",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/fe29bd6d0ce3/pages.json": {
+    "mtime": 1795044658.6524322,
+    "seen": 1795929928.3908477,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/data/uploads/demo/feb10678e917/pages.json": {
+    "mtime": 1795109756.3404365,
+    "seen": 1795929928.3908508,
+    "ast_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "semantic_hash": "97ac5680f1ce05a6fa2c1d14dc48ea79",
+    "ast_empty": true
+  },
+  "backend/models/__init__.py": {
+    "mtime": 1795112128.7367938,
+    "seen": 1795929928.390854,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "backend/models/tutor.py": {
+    "mtime": 1795112128.7378137,
+    "seen": 1795929928.391065,
+    "ast_hash": "0ebacdee18f35666f4fee6d74892af7c",
+    "semantic_hash": "0ebacdee18f35666f4fee6d74892af7c"
+  },
+  "backend/models/voice.py": {
+    "mtime": 1795121586.252339,
+    "seen": 1795929928.3912458,
+    "ast_hash": "854611d9153ce717af99ea747fea5923",
+    "semantic_hash": "854611d9153ce717af99ea747fea5923"
+  },
+  "backend/service/__init__.py": {
+    "mtime": 1795112128.7378137,
+    "seen": 1795929928.3914225,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "backend/service/ai_service.py": {
+    "mtime": 1795118610.1279497,
+    "seen": 1795929928.3916154,
+    "ast_hash": "3363af6005e002c268f7f3decac0d856",
+    "semantic_hash": "3363af6005e002c268f7f3decac0d856"
+  },
+  "backend/service/context_service.py": {
+    "mtime": 1795112128.7398055,
+    "seen": 1795929928.3918235,
+    "ast_hash": "edbce9e1b71eb170ea9917c7998bde7d",
+    "semantic_hash": "edbce9e1b71eb170ea9917c7998bde7d"
+  },
+  "backend/service/document_service.py": {
+    "mtime": 1795888779.4661698,
+    "seen": 1795929928.392017,
+    "ast_hash": "cad9613407f4f197aabb462b5faae00e",
+    "semantic_hash": "cad9613407f4f197aabb462b5faae00e"
+  },
+  "backend/service/gemini_voice.py": {
+    "mtime": 1795162365.967075,
+    "seen": 1795929928.392249,
+    "ast_hash": "570296ccc576d57d9867f300a9dbafd6",
+    "semantic_hash": "570296ccc576d57d9867f300a9dbafd6"
+  },
+  "backend/service/usage_logger.py": {
+    "mtime": 1795112128.7418144,
+    "seen": 1795929928.3924694,
+    "ast_hash": "247b3f7809b3b69d5ab3f9907c79aadb",
+    "semantic_hash": "247b3f7809b3b69d5ab3f9907c79aadb"
+  },
+  "backend/service/voice_service.py": {
+    "mtime": 1795164196.5589874,
+    "seen": 1795929928.3926518,
+    "ast_hash": "5da987a4c8eced74f7521885d1071281",
+    "semantic_hash": "5da987a4c8eced74f7521885d1071281"
+  },
+  "backend/tests/live_browser.js": {
+    "mtime": 1795888779.4661698,
+    "seen": 1795929928.392831,
+    "ast_hash": "b1bd72be9ba35e997382aa3eab7d57b8",
+    "semantic_hash": "b1bd72be9ba35e997382aa3eab7d57b8"
+  },
+  "backend/tests/test_ask_crop.py": {
+    "mtime": 1795123330.7734778,
+    "seen": 1795929928.3930142,
+    "ast_hash": "60321d98a72f057df10d83e2bacee8a3",
+    "semantic_hash": "60321d98a72f057df10d83e2bacee8a3"
+  },
+  "backend/tests/test_ask_stream.py": {
+    "mtime": 1795118140.6010647,
+    "seen": 1795929928.3931913,
+    "ast_hash": "67cb8abb103ade4c5d528f185b18933d",
+    "semantic_hash": "67cb8abb103ade4c5d528f185b18933d"
+  },
+  "backend/tests/test_config.py": {
+    "mtime": 1795112128.7432928,
+    "seen": 1795929928.3933823,
+    "ast_hash": "ad0a48cf4564a0e6d8e1f879feb8dcee",
+    "semantic_hash": "ad0a48cf4564a0e6d8e1f879feb8dcee"
+  },
+  "backend/tests/test_context.py": {
+    "mtime": 1795112128.7443066,
+    "seen": 1795929928.3935661,
+    "ast_hash": "2c238246cfb7f842ab9148f1d90cd510",
+    "semantic_hash": "2c238246cfb7f842ab9148f1d90cd510"
+  },
+  "backend/tests/test_e2e.py": {
+    "mtime": 1795112128.7453103,
+    "seen": 1795929928.3937433,
+    "ast_hash": "70af4194584d8d9b10cbcef8a7369731",
+    "semantic_hash": "70af4194584d8d9b10cbcef8a7369731"
+  },
+  "backend/tests/test_frontend.py": {
+    "mtime": 1795271078.8899434,
+    "seen": 1795929928.3939261,
+    "ast_hash": "df3862d4ac090c06beeae51c83bdc7ce",
+    "semantic_hash": "df3862d4ac090c06beeae51c83bdc7ce"
+  },
+  "backend/tests/test_gemini_voice.py": {
+    "mtime": 1795165379.2059648,
+    "seen": 1795929928.3941007,
+    "ast_hash": "cf282d87c87dce6ad2aea57d173cd711",
+    "semantic_hash": "cf282d87c87dce6ad2aea57d173cd711"
+  },
+  "backend/tests/test_health.py": {
+    "mtime": 1795112128.7473102,
+    "seen": 1795929928.3942802,
+    "ast_hash": "728a27fdb9c25cc564839d5237364b60",
+    "semantic_hash": "728a27fdb9c25cc564839d5237364b60"
+  },
+  "backend/tests/test_live.py": {
+    "mtime": 1795193647.0288484,
+    "seen": 1795929928.3944805,
+    "ast_hash": "3b5ce49b34ed04df3009b604026366ed",
+    "semantic_hash": "3b5ce49b34ed04df3009b604026366ed"
+  },
+  "backend/tests/test_live_browser.py": {
+    "mtime": 1795268410.235522,
+    "seen": 1795929928.3946593,
+    "ast_hash": "afd27c7393388d4b8c37dc713f8799d6",
+    "semantic_hash": "afd27c7393388d4b8c37dc713f8799d6"
+  },
+  "backend/tests/test_upload.py": {
+    "mtime": 1795888779.46717,
+    "seen": 1795929928.3948352,
+    "ast_hash": "4f8fe824dba69c41fbf1d0b4f594a8c4",
+    "semantic_hash": "4f8fe824dba69c41fbf1d0b4f594a8c4"
+  },
+  "backend/tests/test_usage.py": {
+    "mtime": 1795112128.7483222,
+    "seen": 1795929928.395012,
+    "ast_hash": "621b0ca7433dcba9348d537743b212bd",
+    "semantic_hash": "621b0ca7433dcba9348d537743b212bd"
+  },
+  "backend/tests/test_voice.py": {
+    "mtime": 1795888779.46717,
+    "seen": 1795929928.3951926,
+    "ast_hash": "cff062ac9c51ab3056783b8781d8b796",
+    "semantic_hash": "cff062ac9c51ab3056783b8781d8b796"
+  },
+  "frontend/assets/js/api.js": {
+    "mtime": 1795121965.0101378,
+    "seen": 1795929928.4042528,
+    "ast_hash": "7b36223bb1a8414dc9ed5d8441fcf37b",
+    "semantic_hash": "7b36223bb1a8414dc9ed5d8441fcf37b"
+  },
+  "frontend/assets/js/app.js": {
+    "mtime": 1795814141.6818316,
+    "seen": 1795929928.4044685,
+    "ast_hash": "592894236220569024e6736b940920ea",
+    "semantic_hash": "592894236220569024e6736b940920ea"
+  },
+  "frontend/assets/js/document-viewer.js": {
+    "mtime": 1795814141.682824,
+    "seen": 1795929928.4048665,
+    "ast_hash": "b0d13edc5bc8dae1400f7cdf372ccd9b",
+    "semantic_hash": "b0d13edc5bc8dae1400f7cdf372ccd9b"
+  },
+  "frontend/assets/js/live-session.js": {
+    "mtime": 1795193826.6362388,
+    "seen": 1795929928.405213,
+    "ast_hash": "cabcf1a3c4df285eda4bd58063e496a7",
+    "semantic_hash": "cabcf1a3c4df285eda4bd58063e496a7"
+  },
+  "frontend/assets/js/pcm-recorder-worklet.js": {
+    "mtime": 1795193397.8996048,
+    "seen": 1795929928.4056087,
+    "ast_hash": "3cb775b97b40b31090df120423d84587",
+    "semantic_hash": "3cb775b97b40b31090df120423d84587"
+  },
+  "frontend/assets/js/tutor-chat.js": {
+    "mtime": 1795814141.683822,
+    "seen": 1795929928.4059634,
+    "ast_hash": "0d0d39c45a974013a99c1f10d9768e5b",
+    "semantic_hash": "0d0d39c45a974013a99c1f10d9768e5b"
+  },
+  "frontend/assets/js/voice-controls.js": {
+    "mtime": 1795888779.4681706,
+    "seen": 1795929928.4061735,
+    "ast_hash": "00b460d6b7c966856f89ccb9d0f08275",
+    "semantic_hash": "00b460d6b7c966856f89ccb9d0f08275"
+  },
+  "frontend/assets/js/watcher.js": {
+    "mtime": 1795814141.684828,
+    "seen": 1795929928.406299,
+    "ast_hash": "f6e4e8a446859915123eeb222356c6e7",
+    "semantic_hash": "f6e4e8a446859915123eeb222356c6e7"
+  },
+  "frontend/tests/call-connection.test.cjs": {
+    "mtime": 1795814141.6858299,
+    "seen": 1795929928.4064286,
+    "ast_hash": "797c6cecf596df6cfea51dc65431b6c2",
+    "semantic_hash": "797c6cecf596df6cfea51dc65431b6c2"
+  },
+  "frontend/tests/document-zoom.test.cjs": {
+    "mtime": 1795814141.6873412,
+    "seen": 1795929928.4067085,
+    "ast_hash": "55141ef1f375db0228d227d0d5277544",
+    "semantic_hash": "55141ef1f375db0228d227d0d5277544"
+  },
+  "frontend/tests/mobile-tools.test.cjs": {
+    "mtime": 1795814141.6883576,
+    "seen": 1795929928.4070446,
+    "ast_hash": "758b13d6b88563049624be7e3ca1624d",
+    "semantic_hash": "758b13d6b88563049624be7e3ca1624d"
+  },
+  "frontend/tests/module-version.test.cjs": {
+    "mtime": 1795814141.6898925,
+    "seen": 1795929928.4073112,
+    "ast_hash": "a0adb8f7a7c1b7209c96f32180fb5c85",
+    "semantic_hash": "a0adb8f7a7c1b7209c96f32180fb5c85"
+  },
+  "frontend/tests/upload-startup.test.cjs": {
+    "mtime": 1795814141.6909208,
+    "seen": 1795929928.4074957,
+    "ast_hash": "93150df913f3b46f1a63b21759af27fe",
+    "semantic_hash": "93150df913f3b46f1a63b21759af27fe"
+  }
+}

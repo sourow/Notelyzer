@@ -1,0 +1,1 @@
+{"code_only": true, "excludes": ["/*", "!/backend/", "!/frontend/", "/frontend/vendor/pdfjs/"]}
