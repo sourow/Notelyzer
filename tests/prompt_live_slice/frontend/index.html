@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notelyzer · Algebra lesson</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header><strong>Notelyzer</strong><button id="permissions" aria-expanded="false" aria-controls="privacy">Privacy &amp; permissions</button></header>
+  <section id="privacy" hidden>
+    <h2>Privacy &amp; permissions</h2>
+    <p>Google Gemini receives the page image and text, your selection or mark, your question, and microphone audio if you start a call.</p>
+    <label><input id="google" type="checkbox"> Allow sharing with Google Gemini</label>
+  </section>
+  <main>
+    <article>
+      <h1>Solving an equation</h1>
+      <p>Choose an equation or draw a mark across a line.</p>
+      <canvas id="page" width="720" height="220" aria-label="Two lines of an algebra problem"></canvas>
+      <div class="actions"><button id="other-step">3x + 5 = 17</button><button id="step">3x = 17 − 5 = 12</button></div>
+      <div class="actions"><button id="mark">Mark line</button><button id="clear">Clear mark</button><button id="explain">Explain mark</button></div>
+      <p id="evidence">No line selected.</p>
+    </article>
+    <section aria-label="Tutor">
+      <h2>Ask your tutor</h2>
+      <div id="transcript" role="log" aria-live="polite"></div>
+      <form id="composer">
+        <label for="question">Your question</label>
+        <textarea id="question" rows="3"></textarea>
+        <div class="actions"><button id="ask" type="submit">Ask tutor</button><button type="button" id="start">Start call</button><button type="button" id="stop">Stop call</button></div>
+      </form>
+      <p id="status" role="status">Opening session…</p>
+      <div class="actions"><button id="retry" hidden>Retry</button><button id="prepared" hidden>Use prepared sample</button></div>
+    </section>
+  </main>
+  <script type="module" src="/assets/workspace.js"></script>
+</body>
+</html>

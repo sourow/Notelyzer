@@ -1,0 +1,21 @@
+:root { color-scheme: light; font: 17px/1.5 system-ui, sans-serif; color: #1b3334; background: #f5f6ee }
+* { box-sizing: border-box }
+body { max-width: 72rem; margin: auto; padding: 1.25rem }
+header, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem }
+header { justify-content: space-between; border-bottom: 1px solid #bdc4b5; padding-bottom: 1rem }
+header strong { font: bold 1.7rem Georgia, serif }
+main { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1rem; margin-top: 1rem }
+article, section { border: 1px solid #bdc4b5; border-radius: .6rem; padding: 1rem; background: white }
+h1, h2 { font-family: Georgia, serif; margin: 0 0 .6rem }
+canvas { width: 100%; background: #fff; border: 1px solid #c7d2c9; touch-action: none }
+button, textarea { font: inherit; border: 1px solid #75847c; border-radius: .35rem; padding: .4rem .7rem }
+button { cursor: pointer; color: #193f33; background: #f7f8f3 }
+button[aria-pressed=true], #ask { background: #205440; color: white }
+button:disabled { opacity: .55 }
+.actions { margin-top: .5rem }
+textarea { display: block; width: 100%; margin-top: .3rem }
+#transcript { max-height: 45vh; overflow-y: auto }
+#privacy { margin-top: 1rem }
+#status { font-weight: 600 }
+[hidden] { display: none !important }
+@media (max-width: 720px) { main { grid-template-columns: 1fr } }

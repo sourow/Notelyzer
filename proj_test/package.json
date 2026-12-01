@@ -1,6 +1,0 @@
-{
-  "name": "notelyzer",
-  "private": true,
-  "scripts": {"test": "node --test frontend/tests/*.test.cjs"},
-  "devDependencies": {"playwright": "1.62.1"}
-}
