@@ -1,21 +1,18 @@
 # Notelyzer — AI Study Workspace Project Architecture
 
-This document describes the full product target. The frozen Idea to Unicorn demo already includes live voice, ink, and gesture zoom. SQLite sessions, OCR, full-text search, and dedicated math tools remain backlog items. New development happens outside `demo/`. The individual Zero to Launch prompt specifies the smaller product to build in 60 minutes. [Demo implementation](../demo/DEMO_PLAN.md) · [Sprint scope](ZERO_TO_LAUNCH.md)
+**Version 2.6 · Student study workspace**
 
-**Version:** 2.4 (API-Powered, OpenRouter & Live Watcher Enhanced)  
-**Architecture Target:** High-Speed, Multimodal Cloud/API Prototype (Optimized for Hackathon & Production Scale)  
-**Primary Platforms:** Windows/Mac laptops, responsive web browsers, and tablets with stylus support (iPad with Apple Pencil, Android with S-Pen)  
-**Core Idea:** A unified study workspace where a student can read uploaded notes (PDFs or images), highlight or scribble with an S-Pen/Apple Pencil, select confusing passages or diagrams, work through handwritten mathematics, and receive real-time, context-aware explanations via text or voice in English, Bangla, or Banglish.
+Use `demo/` for setup, development, and testing of the current workspace. It runs on desktop and tablet browsers. A student can open a PDF or image, select text or circle a detail, then type or speak a question about it. The demo’s reader, watcher, and tutor are described below. Full-product targets are labeled where they extend that behavior. [Demo setup](../demo/README.md) · [Demo status](../demo/DEMO_PLAN.md)
 
 ---
 
 ## 1. Product Vision
 
-The application is not a conventional PDF chatbot. The document and the student's working area are the central interface. The AI operates as an intelligent observer ("Live Watcher") inside the workspace.
+The document and the student's working area are the central interface. The browser watcher collects the page, selection, and ink that give the tutor context for a question.
 
 The full workspace is designed to support these student activities.
 
-1. **Upload study materials in any format:** Digital PDFs, scanned lecture notes, textbook page photos (`.jpg`, `.png`), or blank scratchpads.
+1. **Open study materials.** Read digital PDFs, scanned lecture notes, and textbook photos. Blank scratchpads are a full-product target.
 2. **Interact naturally with mouse or stylus:** Select digital text with mouse, or highlight, circle, and annotate with an S-Pen or Apple Pencil.
 3. **Live Document & Stylus Watcher:** The system automatically detects when text is highlighted or a region is circled, and presents unobtrusive smart action pills (`[💡 Explain]`, `[🇧🇩 বাংলা]`, `[✍️ Check Math]`, `[❓ Quiz]`).
 4. **Solve handwritten mathematics:** Scribble algebraic problems or solutions on the math canvas; the Multimodal AI identifies mistakes line-by-line and suggests the next step with beautiful LaTeX rendering.
@@ -23,97 +20,69 @@ The full workspace is designed to support these student activities.
 
 ### Design Principles
 
-- **Response-time target.** Aim for under two seconds to the first visible answer token. Measure on the deployed product with its selected provider before reporting achieved latency.
+- **Response-time target.** Aim for under two seconds from submitting a question or finishing an utterance to the first visible Gemini transcript text in chat. Measure this on the deployed product before reporting achieved latency.
 - **Layered Inking:** Keep original document content completely separate from stylus ink and highlighter strokes for non-destructive visual diffing.
 - **Grounded & Contextual:** Answers are anchored to the active page and the student's exact visual selection or stroke bounding box.
-- **Student Remains in Control:** Never silently replace or overwrite the student's work; AI continuations and hints appear in a dedicated panel.
+- **Student control.** The demo displays explanations beside the page. The planned handwriting workflow previews a separate annotation and asks the student to accept it before adding it to the page (§5.4).
 - **Language roadmap.** The full design includes Bangla and Banglish. English is the initial voice target (§9.1).
 
 ---
 
 ## 2. High-Level Architecture
 
+In the demo, FastAPI handles the document and issues the browser a single-use Gemini Live credential. The browser opens the Live connection and sends the student's page evidence and questions directly to Gemini. [FastAPI entry point](../demo/backend/app.py) · [Token issuer](../demo/backend/controller/voice_controller.py) · [Live connection](../demo/frontend/assets/js/live-session.js)
+
 ```mermaid
-flowchart TD
-    U["Student (Mouse / Stylus / S-Pen)"] --> UI["Web Study Workspace"]
-    
-    subgraph Frontend ["Frontend Client (HTML5 / Vanilla JS / Canvas)"]
-        UI --> L0["Layer 0: Document Background (PDF.js / Image Canvas) + Layer 0T: PDF Text Layer"]
-        UI --> L1["Layer 1: Highlighter Canvas (1a) + Pen Canvas (1b)"]
-        UI --> L2["Layer 2: Interaction Overlay (Floating Smart Pills)"]
-        UI --> WATCHER["Live Document & Stylus Watcher"]
-        UI --> VOICE["Voice Recorder (MediaRecorder: push-to-talk or toggle) + Audio Playback"]
-        UI --> KATEX["KaTeX LaTeX Math Renderer"]
-        
-        L0 & L1 & L2 --> WATCHER
-    end
-
-    WATCHER -->|"Active Context (Crop + Text + Page)"| API["FastAPI Backend"]
-    VOICE <-->|"Audio & Transcripts"| UI
-
-    subgraph Backend ["FastAPI Backend (Python)"]
-        API --> DOC["Document Ingestion & Page Extraction (PyMuPDF / Pillow)"]
-        API --> CONTEXT["Context Assembly & Prompt Engine"]
-        API --> AI_CLIENT["OpenRouter Client (OpenAI-compatible SDK)"]
-        API --> VOICE_SVC["Voice Service (transcribe / speak routes)"]
-        
-        DOC --> CONTEXT
-        DOC --> OCR["Lazy OCR (Tesseract / vision fallback)"]
-        CONTEXT --> AI_CLIENT
-    end
-
-    subgraph Cloud ["Multimodal Cloud Services"]
-        AI_CLIENT --> OR_MODELS["Multimodal Models via OpenRouter (fast tier + strong tier)"]
-        OR_AUDIO["OpenRouter Audio APIs (Transcription / Speech)"]
-        OR_MODELS -->|"Streaming Explanations + LaTeX"| API
-    end
-
-    API -->|"Streamed Response"| UI
-    VOICE_SVC --> OR_AUDIO
-    OR_AUDIO -->|"Transcript / Speech Audio"| API
+flowchart LR
+    Reader["Browser reader and watcher"] -->|Upload document| API["FastAPI"]
+    API -->|Original file and page metadata| Reader
+    API -->|Source file and pages.json| Store["Document directory"]
+    Reader -->|Selection, page and mark| Session["Browser Live session"]
+    Mic["Microphone and AudioWorklet"] -->|PCM audio| Session
+    Session -->|Request Live token| API
+    API -->|Mint token with server key| Auth["Google token service"]
+    Auth -->|Single-use token| API
+    API -->|Token and model| Session
+    Session -->|Evidence, questions and optional mic audio| Gemini["Gemini Live"]
+    Gemini -->|Audio, tutor transcript and turn events| Session
+    Session -->|Play audio and update chat| Panel["Tutor panel and speakers"]
 ```
 
-### Main Subsystems
+At connection and page changes, the browser shares the rendered page with text from the current and adjacent pages. Selection changes and finished marks update the open session silently. A typed question, an Explain action, or a spoken question asks for an answer. Turning a page keeps the connection open. Ending the call releases audio resources and keeps the visible conversation. Closing or replacing the document ends its session and resets chat. [Page and question handling](../demo/frontend/assets/js/voice-controls.js) · [Document lifecycle](../demo/frontend/assets/js/app.js)
 
-| Subsystem | Responsibility |
-| :--- | :--- |
-| **Frontend Workspace** | Layered document rendering (PDF.js / Images, text layer, separate highlighter and pen canvases), stylus ink capture, tool-mode switching (Select / Pen / Highlighter / Box Select), floating smart pills, KaTeX math formatting. |
-| **Live Document Watcher** | Event-driven observer tracking text selection and stylus strokes; groups strokes into proximity clusters and generates composite image crops after a tool-specific pause (~1.0s highlighter, ~1.5s pen). |
-| **FastAPI Backend** | Document uploads, file normalization, lazy OCR, page image caching, structured prompt orchestration, API key management, session ownership checks, upload limits and rate limiting, streaming SSE endpoints. |
-| **Multimodal AI Engine** | Unified reasoning over document context, visual diagram crops, and handwritten math via OpenRouter (model IDs set in config; fast model by default, stronger model on request). |
-| **Voice Engine** | Voice input in two mic modes — push-to-talk, or hands-free toggle (default on tablets) so the stylus hand stays free: the browser records audio (MediaRecorder), and the backend transcribes it and synthesizes speech through OpenRouter's audio APIs (direct HTTP calls, not the OpenAI SDK). Simple English voice commands ("check my math", "explain this") route to the right endpoint; answers stream and speak while the student keeps writing. |
-| **Storage / Cache** | Local filesystem (per-session folders) for uploaded files and page caches; lightweight SQLite for sessions, saved strokes, page text and full-text search (FTS5). |
+### 2.1 Planned laptop mode
+
+The single-user pilot would run FastAPI on the showcase laptop, with an optional LiquidAI LFM2.5-1.2B-Instruct (QAD-Q4_0) helper served by llama.cpp on loopback. Ordinary questions would go directly to Gemini Live. Gemini would interpret the page, marks and speech and give the complete explanation. The browser would play its audio and stream its transcript directly into chat. [Hybrid tutor plan](HYBRID_TUTOR.md)
+
+```mermaid
+flowchart LR
+    Gemini["Gemini Live"] -->|Audio and transcript| Chat["Browser chat and speakers"]
+    Chat -.->|After an uninterrupted answer| Helper["Optional local term helper"]
+    Helper -.->|Validated term for a later follow-up| Search["Laptop FastAPI searches the open PDF"]
+    Gemini -->|Source request via the browser| Search
+    Search -->|Verified excerpts and pages via the browser| Gemini
+```
 
 ---
 
 ## 3. Technology Stack
 
-| Layer | Suggested Technology | Purpose |
-| :--- | :--- | :--- |
-| **Frontend Framework** | HTML5, CSS3, Vanilla JavaScript (ES Modules) | High performance, zero build-step overhead, responsive layout for PC and iPad/tablets. |
-| **PDF Rendering** | PDF.js | High-fidelity page rendering with native text layer support. |
-| **Inking & Canvas** | HTML5 Canvas + Pointer Events API | High-DPI stylus (S-Pen / Apple Pencil) input with pressure sensitivity and palm rejection. Separate highlighter and pen canvases; strokes stored as vector data. |
-| **Math Formatting** | KaTeX | Fast, lightweight browser rendering of LaTeX equations in AI answers. |
-| **Backend API** | Python + FastAPI + Uvicorn | Asynchronous, lightweight backend with streaming response capability. |
-| **Document Processing** | PyMuPDF (`fitz`), Pillow, `pillow-heif`, CairoSVG, Tesseract (lazy OCR) | PDF text extraction, image normalization (HEIC, EXIF rotation, transparency flattening), SVG rasterization, and OCR for scanned pages. |
-| **Multimodal AI** | OpenRouter API via OpenAI-compatible SDK (model IDs in `.env`, with a fallback model) | One key and one API for many multimodal models; fast model by default, stronger model for "go deeper"; streamed responses for fast time-to-first-token. |
-| **Speech Recognition & TTS** | OpenRouter audio endpoints (`/audio/transcriptions`, `/audio/speech`) + browser `MediaRecorder` | Consistent speech-to-text and text-to-speech on every device, independent of browser voice support. Push-to-talk or hands-free toggle; the backend accepts WebM (Chrome/Firefox) and MP4 (Safari) recordings. These endpoints are **not** OpenAI-compatible — call them with direct HTTP requests (see 3.1). |
-| **Database** | SQLite + SQLAlchemy (or aiosqlite) | Storing documents, sessions, stroke data, page text, an FTS5 search index, and annotation histories. |
+| Layer | Demo implementation |
+|---|---|
+| Reader | HTML, CSS and JavaScript ES modules. PDF.js renders PDFs and their selectable text layer. Images use the same document canvas. |
+| Ink | Pointer Events capture normalized points for pen and highlighter on one ink canvas. The tools use fixed widths. Undo removes the last stroke. |
+| Tutor | Typed questions, Explain, and live voice use the same Gemini Live transport. Web Audio plays the answer and the chat panel renders the tutor transcript with KaTeX on completion or interruption. |
+| Service and storage | FastAPI serves the frontend and API. PyMuPDF extracts PDF text. Each upload gets a directory containing the source file and UTF-8 page metadata. |
 
-### 3.1 Model Strategy (OpenRouter)
+### 3.1 Provider routing
 
-- **Two tiers:** a fast model for the default Explain action, and a stronger model only when the student asks to "go deeper".
-- **Model IDs live in `.env`, never in code.** OpenRouter model IDs change over time. Configure a fallback model in case one is unavailable.
-- **The model must accept image input** (the crops are images). Check the model list for image support before choosing.
-- **Stream every answer.** The target is time to first token under about 2 seconds, not the full answer.
-- **Lower reasoning effort** for simple explanations, if the chosen model supports it, because reasoning adds delay.
-- The Google GenAI SDK is replaced by the OpenAI-compatible client pointed at OpenRouter's base URL.
-- **Audio endpoints are a separate API, not part of the OpenAI-compatible SDK.** `/audio/transcriptions` and `/audio/speech` must be called with direct HTTP requests (`httpx`/`requests`) — base64 JSON (or multipart) for transcription, JSON for speech. Never point the OpenAI SDK at them; keep all audio calls inside `voice_service.py`.
-- **Audio formats:** transcription accepts wav, mp3, flac, m4a, ogg, webm, aac. Chrome/Firefox record WebM (fine); Safari records MP4 — if a model rejects the MP4 container, remux to M4A or decode to WAV on the backend before sending. Verify this on a real iPhone/iPad early.
+The browser requests `POST /api/voice/live-token`. FastAPI uses its server-side `GEMINI_API_KEY` to mint a token constrained to `models/gemini-3.8-live`, audio output, and tutor output transcription. Students can type with the microphone off. The demo does not request a transcript of the student's speech. [Token configuration](../demo/backend/controller/voice_controller.py) · [Chat events](../demo/frontend/assets/js/tutor-chat.js)
 
-### 3.2 Chosen Models & Cost Budget
+API callers can separately use the legacy HTTP tutor and recorded-audio routes (§7). The text route can switch to its configured fallback before streaming starts. The crop route uses the configured vision model, or extracted mark text when a vision model is unset. Speech synthesis uses the configured OpenRouter or Gemini TTS provider. A Live connection failure ends that browser session and the student can reconnect manually. [HTTP tutor](../demo/backend/controller/tutor_controller.py) · [Provider settings](../demo/backend/config.py)
 
-Historical estimates for the November 13, 2026 OpenRouter design. The table and example budget illustrate the assumptions used at that time. Verify model availability and prices for the declared stack before budgeting a new build. The frozen browser demo uses Gemini Live.
+### 3.2 Historical OpenRouter budget
+
+The figures below record assumptions for the November 13, 2026 HTTP design. Live audio, transcripts, and session context follow a different billing path. The demo's `/api/usage` aggregates legacy HTTP tutor requests only. A Live-only study session can leave that counter unchanged.
 
 | Role | Model (`.env` key) | Price (per M tokens) | Why |
 | :--- | :--- | :--- | :--- |
@@ -129,11 +98,13 @@ Historical estimates for the November 13, 2026 OpenRouter design. The table and 
 
 **Per-question cost estimate (fast path):** crop image (~1,500 image tokens) + page context text (~1,500 tokens) + prompt (~500 tokens) in, ~600 tokens out → ≈ **$0.004 per Explain**. A "go deeper" answer on the strong tier ≈ **$0.015**. Voice adds ≈ **$0.002** (STT + TTS). Hash-cached repeat answers cost $0 (Section 8.4).
 
-**Budget cap:** at 50 mixed questions/day the spend is ≈ $0.15/day, so a **$10 hard cap** is generous for the entire project. Implement the cap as a per-session daily counter that blocks AI calls with a clear message when exceeded.
+The earlier design proposed a $10 budget and a per-session daily counter. Budget enforcement and answer caching remain full-product targets (§8.4).
 
 ---
 
 ## 4. Application Layout
+
+The demo toolbar offers upload, paging, Select, Pen, Highlighter, Undo, and Close document. The tutor panel has a composer and call control and can collapse at narrow widths. The following wireframe shows the **full-product target**, including Study/Math modes, an eraser, and additional tutor actions. [Demo layout](../demo/frontend/index.html)
 
 ```text
 +---------------------------------------------------------------------------------+
@@ -158,11 +129,13 @@ Historical estimates for the November 13, 2026 OpenRouter design. The table and 
 +---------------------------------------------------------------------------------+
 ```
 
-> **Note:** On pages without a text layer (images, scanned PDFs, SVG), the Select tool becomes **Box Select** (drag a rectangle), and the crop goes to the AI like a pen mark.
+**Planned box selection.** On pages without embedded text, the demo lets the student mark a region with ink. The full watcher design adds a draggable selection rectangle. [Watcher specification](DOCUMENT_WATCHER_SPEC.md)
 
 ### 4.1 Pan & Zoom (Viewport Design)
 
-Design goals: instant GPU-composited gestures, strokes stay pixel-accurate at any zoom, and the Live Watcher behaves predictably while the viewport moves.
+**Demo viewport.** Ctrl/⌘-wheel and two-finger pinch zoom from 50% to 400%. The viewer scales the page stack and adjusts the scroll container to keep the zoom point under the cursor or pinch midpoint. After about 150 ms idle it sharpens the document raster, capped at 8,192 px per side, 16 million pixels, and the source resolution for photos. Zoom preserves completed ink and hides the mark button. The watcher cancels its pending timer. [Viewer](../demo/frontend/assets/js/document-viewer.js) · [Watcher](../demo/frontend/assets/js/watcher.js)
+
+**Full-product viewport design.** The state model, drag gestures, translation clamp, and automatic reappearance of the mark button below are design targets. They describe how the extended viewport should behave.
 
 **Viewport state.** One object per document, shared by every layer:
 
@@ -247,152 +220,102 @@ flowchart LR
 
 ## 5. Core User Flows & Live Watcher Mechanics
 
-### 5.1 Flow 1: Upload and Read Any Document
-1. Student uploads a PDF or an image (`.png`, `.jpg`, `.webp`, `.heic`, `.svg`). The backend detects the type from the file's first bytes, not the extension.
-2. **If PDF:** PDF.js renders pages into Layer 0, with a transparent text layer for native text selection.
-3. **If Image/Photo/SVG Note:** The backend normalizes it (fixes rotation, flattens transparency onto white, converts HEIC). SVG is kept as the page's vector source and drawn into Layer 0 as an `<img>` at render resolution (see 4.1); photos are drawn directly.
-4. Backend extracts text via PyMuPDF (if PDF) and caches page metadata.
-5. **If a PDF page has no text (scanned, or an iPad-note export):** it is marked `scanned` and has no text layer. OCR runs lazily when the student opens that page, then is cached (see Section 8.3).
-6. Unsupported app files (`.goodnotes`, `.notability`, `.note`, `.pages`) are rejected with "Please export as PDF".
+### 5.1 Open a PDF or image
 
-### 5.2 Flow 2: Live Watcher on Text Selection
-1. Student selects text with the mouse (Select tool active, so the ink canvases let events pass through to the PDF text layer):
-   - `selectionchange` and `mouseup` events capture the highlighted text and client coordinates.
-2. A floating smart pill appears immediately above the selection:
-   - `[💡 Explain]`
-   - `[🇧🇩 বাংলা]`
-   - `[❓ Quiz Me]`
-3. Clicking an action or typing in the chat immediately sends the selection and page context to the multimodal model (via OpenRouter).
+FastAPI checks the file signature and the configured byte limit (50 MB by default), stores the source file, and returns one-based page metadata. PyMuPDF supplies embedded PDF text. An image has one textless page. The browser loads the original file and renders it at fit width. A scan can supply visual evidence even when it has no selectable text. See §8.2 for the wider format roadmap. [Upload handler](../demo/backend/controller/documents_controller.py) · [Document storage](../demo/backend/service/document_service.py)
 
-### 5.3 Flow 3: Live Watcher on Stylus / S-Pen Markings
-1. Student draws, underlines, or highlights with an S-Pen or Apple Pencil on Layer 1 (highlighter on 1a, pen on 1b).
-2. Every stroke is saved as data. The Live Watcher groups strokes into proximity clusters (a new stroke joins a cluster only if it is near it), so a far-away mark does not stretch one giant box.
-3. Upon a **tool-specific pause** (`pointerup` debounce: ~1.0s highlighter, ~1.5s pen; in Math mode there is no automatic pill and the student taps "Check Math"):
-   - The watcher crops a merged slice of Layer 0 (Document) + Layer 1a (Highlighter) + Layer 1b (Pen), blended the same way as on screen.
-   - Tiny accidental marks and eraser strokes are ignored.
-   - A floating pill pops up next to the most recent mark (one pill at a time, auto-hides after about 6 seconds): `[💡 Explain Mark]` or `[✍️ Check Math]`.
-4. **Only when the student taps the pill**, the cropped image (full-resolution PNG, sent as a multipart file) is dispatched to the Multimodal API, which reads both the original text and the student's handwriting.
+### 5.2 Select a passage
 
----
+Select mode lets mouse or touch input reach the PDF text layer. The selection shows an **Explain selection** button. With Live connected, selection changes update the session after a short debounce (80 ms). Tapping Explain sends the passage and a question. Both Explain and a typed question can start a connection with the microphone off. [Selection handling](../demo/frontend/assets/js/tutor-chat.js) · [Live context updates](../demo/frontend/assets/js/voice-controls.js)
 
-### 5.4 Flow 4: Handwritten Math Step-by-Step Diagnostic
-1. In Math Mode (or directly on a lecture note margin), the student scribbles a math problem and their working steps.
-2. The student clicks **"Check My Steps"** (or the watcher detects completion).
-3. The multimodal prompt instructs the model:
-   - *"Transcribe the student's written steps."*
-   - *"Verify every line algebraically."*
-   - *"If a mistake occurs, pinpoint the exact step and explain why."*
-   - *"Show the correct next step in clean LaTeX."*
-4. Render the output with KaTeX in the tutor panel. Measure response time against the first-token target in §1.
+### 5.3 Mark a passage or diagram
 
-### 5.5 Flow 5: Voice Interaction
+1. The watcher captures a primary pointer, stores the stroke in normalized page coordinates, and groups it with nearby strokes. A tap or an unfinished stroke canceled by lost pointer capture is discarded. The latest eligible cluster supplies its bounds, tool, and overlapping PDF text.
+2. **Share evidence.** If Live is connected, finishing an eligible stroke sends the mark immediately as a passive update (`turnComplete: false`). Its image is a white-backed composite of the document and ink, padded around the mark and encoded as an inline JPEG at quality 0.85, with a maximum dimension of 1,600 px.
+3. **Ask for an explanation.** After about 1 s for highlighter or 1.5 s for pen, the watcher shows **Explain mark** for about 6 s. Tapping it sends an explicit question (`turnComplete: true`). The student can also ask aloud about an already shared mark.
+4. Undo removes one stroke and updates the shared mark or page. A page turn clears ink and pending mark actions. Returning to that page starts with an empty ink canvas. [Watcher implementation](../demo/frontend/assets/js/watcher.js) · [Live question handling](../demo/frontend/assets/js/voice-controls.js)
 
-**Mic modes (one setting):**
-- **Push-to-talk:** press and hold the mic, speak, release.
-- **Toggle (default on tablets):** tap the mic to start recording, tap again to stop. A recording indicator (pulsing dot / small waveform) shows it is listening, so the stylus hand stays free and the student keeps writing while talking.
+The full watcher design calls for separate highlighter and pen canvases, pressure-aware ink, box selection, and a full-resolution PNG crop for multipart HTTP requests. Its idle timers govern action buttons. The demo's continuous Live evidence flow is described above. [Full watcher design](DOCUMENT_WATCHER_SPEC.md)
 
-**Flow:**
-1. The student starts talking in English (Bangla/Banglish deferred — see 9.1). The browser records audio with `MediaRecorder` (WebM on Chrome/Firefox, MP4 on Safari).
-2. **On recording start, the watcher takes a live context snapshot** — the in-progress stroke cluster's bounds (plus padding) if the student is mid-stroke, otherwise the most recent cluster; if the canvas is empty, the page text. The snapshot is bundled with the transcript, so "why is this step wrong?" attaches the right crop (Watcher spec 4.2.10).
-3. The audio is sent to `/api/voice/transcribe`, which transcribes it through OpenRouter's speech-to-text endpoint.
-4. **Voice commands (simple server-side keyword match, English):** "check my math" → `/api/tutor/check-math` on the latest cluster; "explain this" → `/api/tutor/ask` with the active context; anything else → `/api/tutor/ask` as a normal question. No new endpoints.
-5. The selected OpenRouter model generates the streamed answer.
-6. The answer text is sent to `/api/voice/speak` (OpenRouter text-to-speech), and the audio is streamed back for playback (start playing early, or speak sentence by sentence) while KaTeX renders the formulas.
+**Planned first question with the microphone off.** Today the browser sends the initial page snapshot and the question separately. When a typed question, **Explain selection** or **Explain mark** opens a connection, send one completed turn with the full page context (including neighboring text), the full-page image, all current watcher evidence, the exact target if any, and the question. Capture the target at submission and preserve the watcher’s original image quality for both the page and the crop.
 
-**Writing while the answer streams/speaks (requirements):**
-- The tutor panel never steals pointer or keyboard focus from the canvas; the student keeps writing during streaming and playback.
-- Starting a new recording ducks or stops current playback, so the mic does not pick up the tutor's voice.
-- iOS Safari: "unlock" the audio element on the first user tap (play a silent buffer), or later programmatic playback is blocked by the autoplay policy.
+Remove only an identical duplicate selection or crop. For a mark, compare the page, tool, bounds, underlying text and encoded image. If evidence changes on the same page during connection, send both versions and identify the original target. Keep selected words in the page text and ink in the full-page image. A microphone-first connection still starts with a silent snapshot, and later watcher updates stay silent. On reconnect, share fresh context. Retire the pending question if its page, document or socket changes. [First-question dispatch plan](GEMINI_LIVE_LOCAL_EVIDENCE_PLAN.md#the-first-question-on-a-microphone-off-connection)
+
+### 5.4 Handwriting and planned math tools
+
+**Demo.** A student can circle handwritten work and ask about it. Gemini receives the composite crop and can explain what it sees in the tutor panel.
+
+**Planned Check My Steps.** The student explicitly requests a diagnostic. The tutor transcribes the work, checks each step, identifies the first error, and explains the next step in the panel.
+
+**Planned Suggest on page.** When the student enables this mode, a pause after writing can request a silent solution from the backend. The request uses an ink-only crop and a composite crop of the same writing revision. The student can correct an uncertain transcription, accept a preview in free space, or dismiss it. Accepted work is a separate, undoable annotation. A new stroke, page change, or document replacement invalidates stale suggestions. See §7 for the proposed route and §8.5 for the state lifetime. [Handwriting feature design](HANDWRITING_INLINE_SOLUTIONS.md)
+
+### 5.5 Live voice and interruption
+
+**Start call** opens the microphone on HTTPS or localhost. An AudioWorklet sends mono PCM16 audio at the capture sample rate to the open Live session. The browser queues Gemini's 24 kHz PCM for playback and appends output-transcript chunks to the tutor bubble. An interruption stops queued playback. A new typed turn also stops playback before sending the question. The student can keep reading, marking, and changing pages during the call. Ending the call releases the microphone, socket, and audio context. [Audio worklet](../demo/frontend/assets/js/pcm-recorder-worklet.js) · [Session lifecycle](../demo/frontend/assets/js/live-session.js)
+
+**Planned term extraction.** Interruption and disconnect can both finalize a chat bubble. Start the optional background job only when Gemini reports `turnComplete` for an uninterrupted answer. If `interrupted` is also set, skip extraction. Give the helper the first 320 Unicode characters of that answer’s transcript, dropping a partial word at the cutoff. It may copy one explicitly named term of one to five words or return an empty result. Accept only a contiguous, case-sensitive, whole-word match in that excerpt. Keep an accepted term with its originating document and answer. Discard invalid, timed-out or stale results. [Chat turn handling](../demo/frontend/assets/js/tutor-chat.js) · [Training contract](../training/PLAN.md#corpus-and-model-input)
 
 ---
 
-## 6. Backend Module Structure
+## 6. Demo module structure
 
-```text
-backend/
-├── app/
-│   ├── main.py                 # FastAPI app entry & CORS setup
-│   ├── config.py               # OpenRouter API key, model IDs, limits & environment settings
-│   ├── api/
-│   │   ├── documents.py        # PDF & image upload/read endpoints
-│   │   ├── tutor.py            # Multimodal tutor & chat endpoints
-│   │   ├── voice.py            # Voice transcribe & speak endpoints (OpenRouter audio)
-│   │   └── sessions.py         # Session & context management
-│   ├── services/
-│   │   ├── document_service.py # PyMuPDF, Pillow, HEIC normalization, SVG vector-source handling
-│   │   ├── ocr_service.py      # Lazy per-page OCR (Tesseract, vision fallback)
-│   │   ├── voice_service.py    # OpenRouter speech-to-text / text-to-speech (direct HTTP, not the OpenAI SDK)
-│   │   ├── ai_service.py       # OpenRouter (OpenAI-compatible) client integration
-│   │   └── context_service.py  # Context assembly & prompt formatting
-│   ├── schemas/
-│   │   ├── tutor_schema.py     # Request/response models (Pydantic)
-│   │   └── document_schema.py
-│   └── data/
-│       ├── uploads/            # Uploaded files, per session: uploads/{session_id}/{doc_id}/
-│       └── app.db              # SQLite database
-├── requirements.txt
-└── .env
-```
+FastAPI starts in [demo/backend/app.py](../demo/backend/app.py). It registers the document, tutor, and voice controllers before mounting the static frontend. The document service owns uploads and page metadata. The HTTP tutor controller owns its in-memory conversation history. The voice controller mints Live tokens and also exposes the separate recorded-audio endpoints.
 
-### Frontend Structure
+| Browser module | Responsibility |
+|---|---|
+| [app.js](../demo/frontend/assets/js/app.js) | Upload, replace, or close a document and reset its UI state. |
+| [document-viewer.js](../demo/frontend/assets/js/document-viewer.js) | Render the document, manage page changes and zoom, and assemble the page-text window. |
+| [watcher.js](../demo/frontend/assets/js/watcher.js) | Capture ink, cluster strokes, find text beneath a mark, and produce the composite crop. |
+| [voice-controls.js](../demo/frontend/assets/js/voice-controls.js) | Connect viewer and watcher events to the Live session and dispatch questions. |
+| [live-session.js](../demo/frontend/assets/js/live-session.js) and [pcm-recorder-worklet.js](../demo/frontend/assets/js/pcm-recorder-worklet.js) | Own the socket, microphone capture, playback queue, and cleanup. |
+| [tutor-chat.js](../demo/frontend/assets/js/tutor-chat.js) | Display turns and Explain actions, append tutor transcript chunks, and render completed or interrupted answers. |
 
-```text
-frontend/
-├── index.html                  # Main application shell
-├── assets/
-│   ├── css/
-│   │   ├── style.css           # Workspace layout, theme & toolbar
-│   │   └── tutor.css           # Chat panel & floating action pills
-│   └── js/
-│       ├── app.js              # Entry point & app orchestration
-│       ├── api.js              # Fetch client communicating with FastAPI
-│       ├── document-viewer.js  # PDF.js & Image renderer (Layer 0)
-│       ├── inking-canvas.js    # Stylus / S-Pen drawing canvases (Layers 1a/1b: highlighter + pen)
-│       ├── live-watcher.js     # Stroke store, clustering & composite cropper
-│       ├── tutor-chat.js       # Chat stream, context pills & KaTeX
-│       └── voice-controls.js   # Mic modes (push-to-talk / toggle), voice commands & audio playback
-└── vendor/
-    └── pdfjs/                  # PDF.js library files
-```
+## 7. API design
 
----
+| Method | Demo endpoint | Caller and behavior |
+|---|---|---|
+| GET | `/api/health` | Service liveness. |
+| POST | `/api/documents/upload` | Reader uploads a multipart file and receives its document ID, filename, type, page count, and page metadata. |
+| GET | `/api/documents/{document_id}/file` | Reader fetches the stored original for client-side rendering. |
+| POST | `/api/voice/live-token` | Browser requests a single-use credential and model name before opening the Gemini WebSocket. |
+| POST | `/api/tutor/ask` | HTTP clients submit a JSON text question and receive server-sent events. |
+| POST | `/api/tutor/ask-crop` | HTTP clients submit a multipart image crop and question and receive server-sent events. |
+| POST | `/api/voice/transcribe`, `/api/voice/speak` | HTTP clients transcribe recorded audio or synthesize speech. |
+| GET | `/api/usage` | Summarizes logged HTTP tutor requests, token counts, and estimated cost. |
 
-## 7. API Design
+**Proposed interfaces**
 
-| Method | Endpoint | Purpose |
-| :--- | :--- | :--- |
-| `POST` | `/api/documents/upload` | Upload a PDF or Image note; returns `document_id` and page count. |
-| `GET` | `/api/documents/{id}/page/{num}` | Fetch rendered page image and extracted text. |
-| `POST` | `/api/tutor/ask` | Send user question with active text context or image crop (supports streaming). The crop is sent as a multipart file, not base64 JSON. |
-| `POST` | `/api/tutor/check-math` | Specialized endpoint for handwritten math verification from canvas crops. |
-| `GET` | `/api/sessions/{id}` | Retrieve conversation history and active annotations. |
-| `POST` | `/api/voice/transcribe` | Upload recorded audio (WebM/MP4); returns the transcript via OpenRouter speech-to-text. |
-| `POST` | `/api/voice/speak` | Send answer text; streams back synthesized speech audio via OpenRouter text-to-speech. |
-| `GET` / `PUT` | `/api/documents/{id}/strokes` | Load / save vector strokes per page (normalized coordinates, saved in batches). |
-| `GET` | `/api/documents/{id}/search` | Full-text search over page text (SQLite FTS5) for whole-document questions. |
-
-All endpoints verify that the document belongs to the caller's session.
+| Method | Planned endpoint | Purpose |
+|---|---|---|
+| GET | `/api/documents/{id}/page/{num}` | Retrieve a rendered page and extracted text. |
+| POST | `/api/tutor/check-math` | Check handwritten steps and return a diagnostic for the tutor panel. |
+| POST | `/api/tutor/inline-solution` | Use a document, page, bounds, and paired ink/composite crops to return a solution, a clarification request, or no action. [Handwriting API design](HANDWRITING_INLINE_SOLUTIONS.md#2-recognize-the-writing-and-generate-a-solution) |
+| GET | `/api/sessions/{id}` | Retrieve session history and annotations. |
+| GET / PUT | `/api/documents/{id}/strokes` | Load or save normalized strokes per page. |
+| GET | `/api/documents/{id}/search` | Search indexed document text. |
+| POST | `/api/documents/{id}/supporting-passage` | The browser would call this same-origin route for Gemini’s `find_supporting_passage` request. FastAPI would enable the route and declare the Live tool when `LOCAL_EVIDENCE_ENABLED` is on (default off). |
 
 ---
 
 ## 8. Context Management vs Heavy RAG
 
-In this API-powered architecture, **heavy vector database RAG is deliberately simplified**:
-
-1. **Large Context Window Efficiency:** Many modern multimodal models available through OpenRouter offer large context windows (check the limit of the chosen model). A complete 30-page lecture slide deck or syllabus is only ~15,000 to 40,000 tokens.
-2. **Direct Context Injection:**
-   - The active page text + the preceding/succeeding page text are directly injected into the prompt.
-   - For visual selections, the exact composite crop is passed as an inline image part.
-3. **Zero Indexing Latency:** The student can upload a document and begin asking questions **instantly** without waiting 30–60 seconds for vector chunking and embeddings.
+The demo retrieves evidence by page number, text selection, and mark geometry. On connection and page changes it sends a rendered page plus the current, preceding, and following page texts where available, capped at 16,000 characters per page. A mark adds the text under its bounds and the composite crop. Textless pages rely on the rendered image. This path works without an embedding index. [Page context](../demo/frontend/assets/js/document-viewer.js) · [Evidence dispatch](../demo/frontend/assets/js/voice-controls.js)
 
 ### 8.1 Large Documents & Search
 
-- Send only the current page plus one page before and after, together with the crop.
-- For "ask the whole book" questions, search page text with SQLite FTS5 (no embeddings, no indexing wait), then inject the matching pages.
+The current demo uses the page window described above.
+
+**Planned laptop lookup.** For a source request such as “Where did we learn that?”, FastAPI would search the `pages.json` of the open PDF bound to that question. `earlier_pages` searches strictly before the question’s anchor page. `open_document` searches the entire open PDF. Ordinary code would rank passages using Gemini’s query immediately, even if the helper is busy or offline. A relevant term already accepted from the referenced answer, such as `distributive property`, can supplement the query.
+
+Return up to two verbatim excerpts after checking each against its source character offsets and 1-based PDF page number. The browser would return the result on the originating Live socket and call ID, discarding it if the request was canceled or its context changed. Gemini would decide which excerpts support the answer and cite only those pages. If the PDF has no searchable text in scope or neither excerpt supports the answer, Gemini would say it could not verify a source. [Lookup and verification plan](GEMINI_LIVE_LOCAL_EVIDENCE_PLAN.md#finding-passages-in-the-open-pdf)
+
+SQLite FTS5 remains a longer-term indexing option for whole-book search.
 
 ### 8.2 Supported Formats & Normalization
 
-| Input | Handling |
+The demo accepts PDF, JPEG, PNG, and WebP. The table describes the **full-product target**, including additional formats and normalization.
+
+| Input | Target handling |
 | :--- | :--- |
 | PDF (typed) | PDF.js render + text layer |
 | PDF (scanned / iPad-note export with no text) | Marked `scanned`, lazy OCR, no text layer |
@@ -405,7 +328,9 @@ Rules: detect type by first bytes (not extension); flatten transparency onto whi
 
 ### 8.3 Scanned PDFs & OCR
 
-- Detect per page with PyMuPDF: almost no text means the page is scanned.
+Planned OCR pipeline for searchable page text:
+
+- Detect pages with little embedded text using PyMuPDF.
 - Run OCR lazily when the student opens the page, then cache the result. Never OCR a whole book on upload.
 - Tesseract first (free, local, good on printed text). A vision model as fallback for messy scans or handwriting (better, but costs more and adds delay).
 - The crop flow does not need OCR, because the vision model reads the crop. OCR only supplies page context and search.
@@ -414,19 +339,23 @@ Rules: detect type by first bytes (not extension); flatten transparency onto whi
 
 ### 8.4 Sessions, Upload Limits & Cost Control
 
-- **Hackathon:** an anonymous session ID (random UUID cookie). Files live in `uploads/{session_id}/{doc_id}/`. Document IDs are random. Every endpoint checks ownership. **Production:** real login with the same ownership check.
-- Maximum upload size (for example, 50 MB) and page count (for example, 300). Check file type by first bytes. Reject encrypted or broken PDFs with a clear message.
-- Rate limit per session, cap output length, and cache answers by a hash of the crop and prompt.
+**Demo.** Uploads use `demo/backend/data/uploads/demo/{document_id}/` with a source file and `pages.json`. The file route resolves the supplied ID without checking a caller session. Closing the reader clears browser state and leaves the stored file on disk. The upload handler reads the file before checking its configured size limit. [File route](../demo/backend/controller/documents_controller.py) · [Storage layout](../demo/backend/service/document_service.py)
+
+**Estimated first-question saving.** Removing one duplicate 800-character English selection would save roughly 200 Gemini input tokens on that interaction, or roughly 20 for 80 characters. A duplicate crop’s billed saving needs matched Live usage data. The change preserves image quality and complete answers and requires no extra model call. The separate 23% estimate assumes removing neighboring pages, which the default context includes. [Estimate and measurement plan](HYBRID_TUTOR.md#what-sending-the-target-once-saves)
+
+**Full-product target.** Bind documents to an anonymous session, check ownership on private operations, and extend the same model to authenticated users. Add page-count limits, per-session rate limits, output caps, and an answer cache keyed by the crop and prompt.
 
 ### 8.5 Stroke Persistence
 
-- SQLite table `strokes (id, doc_id, page_index, tool, color, width, points, created_at)`.
-- Points are normalized (0 to 1 of page size), so zoom and screen density do not matter.
-- Save in batches (every few seconds and on page change). Redraw from strokes after undo, erase or page change.
+**Demo.** Normalized strokes live in browser memory for the current page. Zoom preserves them. A page turn clears them.
+
+**Planned handwriting release.** Keep student ink and accepted suggestions per page in memory for the open document. Restore both on page return. Close, refresh, or replacement ends that state. [Annotation lifecycle](HANDWRITING_INLINE_SOLUTIONS.md#4-accept-undo-and-manage-session-state)
+
+**Longer-term persistence.** The full workspace proposes a SQLite `strokes` table with document ID, page index, tool, color, width, normalized points, and time. Batched saves would support redrawing stored strokes in later sessions.
 
 ### 8.6 Error Handling
 
-- If an AI call fails or times out, show an error state with a Retry button. The pill and crop stay, so the student's mark is never lost.
+The demo displays Live setup and disconnection errors. A failed typed send restores the draft if the composer is still empty. The full workspace design adds explicit retry with the originating crop and question. [Chat submission](../demo/frontend/assets/js/tutor-chat.js) · [Session errors](../demo/frontend/assets/js/live-session.js)
 
 ---
 
@@ -436,28 +365,36 @@ Open items and lessons, kept visible so they are not forgotten. Move items here 
 
 ### 9.1 Design gaps
 
-- **Pan & zoom** — resolved: full viewport design in Section 4.1 (state, gestures, zoom-at-cursor, clamping, post-gesture re-render, watcher and pill interaction).
-- **Model IDs and cost budget.** Section 3.2 records the model shortlist and estimated costs for the November 13 design.
-- **Bangla / Banglish voice handling** — deferred by owner decision (2026-11-13): voice is English-only for now. The STT/TTS picks in 3.2 are English-first; revisit this item if multilingual voice becomes a requirement.
+- The extended viewport design in §4.1 includes desktop drag-to-pan and restoring the mark button after zoom settles. Both remain targets.
+- In matched Live sessions, score answer correctness and reasoning, measure time to first visible transcript text, and record whole-session usage. The November 13 HTTP estimates in §3.2 cover the legacy tutor. [Live acceptance checks](HYBRID_TUTOR.md#acceptance-checks)
+- Keep the optional local helper experimental and off by default. On the i5-1235U with four CPU threads, the untuned model correctly copied 0 of 17 named terms and correctly abstained in 0 of 7 cases on the revised validation split. The median warmed local request took 1.92 seconds. The training kit contains 165 labeled examples. Adapter training and end-to-end validation are pending. [Training and benchmark](../training/PLAN.md) · [Recorded predictions](../training/runs/base-validation-24.jsonl)
+- English is the initial voice target. Bangla and Banglish remain language roadmap items.
 
 ### 9.2 Engineering quality
 
-- **Full-product tests.** Cover crop bounds and blending, upload contracts and the path from marking a page to receiving an answer. The demo has its own regression results. The competition checklist specifies the checks for the new build. [Demo results](../demo/DEMO_PLAN.md#delivery-and-remaining-checks) · [Sprint acceptance](ZERO_TO_LAUNCH.md#if-invited-to-the-final)
-- **Rate limiting & answer caching are one-line bullets.** Pick a concrete mechanism (for example, per-session middleware plus a hash-keyed in-memory cache) before implementing, so they do not get skipped under pressure.
-- **Deployment.** The demo handoff records its Render configuration. The new sprint build needs a declared host with signed-out public routes and a labeled, interactive sample if the provider is unavailable. [Demo hosting record](PRELIMINARY_SUBMISSION.md#8-links-deployment-and-demo-evidence) · [Sprint checks](ZERO_TO_LAUNCH.md)
+- Exercise selection, automatic mark sharing, interruption, and page changes in the real-browser scenario. The demo plan records a fixture issue: its simulated pen event omits `isPrimary: true`, so the watcher ignores it. [Browser fixture](../demo/backend/tests/live_browser.js) · [Recorded results](../demo/DEMO_PLAN.md#delivery-and-remaining-checks)
+- Verify first-answer latency and mobile microphone behavior with the actual provider and target browser. Record simulated and real-provider results separately. [Demo setup and tests](../demo/README.md#tests)
+- Rate limiting and answer caching still need an implementation and validation against the target in §8.4.
 
 ### 9.3 Documentation hygiene
 
-- The `plan/` folder holds the single live copy of both documents (Architecture + Watcher spec). Do not create duplicates of them elsewhere.
-- Keep internal references consistent: when a section is added or removed, update every cross-reference and the revision notes in both documents.
+Use this document for the product overview, the [watcher spec](DOCUMENT_WATCHER_SPEC.md) for the extended interaction design, and the [handwriting proposal](HANDWRITING_INLINE_SOLUTIONS.md) for inline suggestions. Use the [demo README](../demo/README.md) for current setup instructions.
 
 ---
 
 ## 10. Revision Notes
 
+### v2.6
+
+Added the proposed laptop tutor flow, first-question evidence handling and earlier-page lookup. Recorded the local term helper’s validation results and the measurements needed for Gemini Live.
+
+### v2.5
+
+Documented the current Gemini Live demo, corrected the watcher triggers, API inventory, storage and viewport behavior, and linked the planned handwriting workflow. Earlier entries below describe the design at the time of each revision.
+
 ### v2.4
 Changed in this revision:
-- The product is named **Notlyzer**; the document title reflects it.
+- Adopted the **Notelyzer** product name.
 - Voice upgraded toward the core vision (talk to the AI while writing): two mic modes (push-to-talk and hands-free toggle, default on tablets), live context snapshot on recording start, English voice commands ("check my math", "explain this"), and non-intrusive answers — the student keeps writing while answers stream and speak (Flow 5.5).
 - SVG uploads changed from rasterize-once to a vector-source pipeline: the original SVG is kept and re-drawn at render resolution, so SVG pages stay sharp at any zoom like PDF pages (3.1, 4.1, 8.2); SVG `<text>` is extracted for context and search without OCR (8.3).
 - Lazy OCR extended to plain image pages for page context and search (8.3).
