@@ -11,11 +11,12 @@ import re
 import uuid
 from io import BytesIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Optional
 
 import pymupdf
 from PIL import Image
+
+from service import document_repository
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = BACKEND_ROOT / "data"
@@ -61,6 +62,37 @@ def content_type_for(kind: str) -> str:
     return _CONTENT_TYPE[kind]
 
 
+def load_document(document_id: str, *, max_bytes: int | None = None) -> dict:
+    """Read extracted pages from SQLite, with legacy pages.json compatibility."""
+    if not re.fullmatch(r"[0-9a-f]{12}", document_id):
+        raise FileNotFoundError
+    try:
+        return document_repository.load_document(document_id, max_bytes=max_bytes)
+    except FileNotFoundError:
+        path = UPLOADS_ROOT / document_id / "pages.json"
+        if not path.is_file():
+            raise FileNotFoundError
+        with path.open("rb") as source:
+            if max_bytes is None:
+                data = source.read()
+            else:
+                if path.stat().st_size > max_bytes:
+                    raise DocumentError("Extracted pages exceed the lookup size limit")
+                data = source.read(max_bytes + 1)
+                if len(data) > max_bytes:
+                    raise DocumentError("Extracted pages exceed the lookup size limit")
+        payload = json.loads(data.decode("utf-8"))
+        resolved = resolve_source(document_id)
+        if resolved is not None:
+            source_path, media_type = resolved
+            document_repository.ensure_document(
+                document_id, payload, source_path.read_bytes(), media_type
+            )
+        else:
+            document_repository.ensure_document(document_id, payload)
+        return payload
+
+
 def extract_pdf_pages(data: bytes):
     """Extract page text from the upload before writing it to disk."""
     try:
@@ -103,16 +135,9 @@ def store_upload(data: bytes, filename: str, kind: str) -> dict:
         "pages": pages,
     }
     document_id = uuid.uuid4().hex[:12]
-    UPLOADS_ROOT.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".upload-", dir=UPLOADS_ROOT) as pending:
-        folder = Path(pending)
-        (folder / f"source{_EXT[kind]}").write_bytes(data)
-        (folder / "pages.json").write_text(
-            json.dumps(payload, ensure_ascii=False), encoding="utf-8"
-        )
-        # A document ID becomes readable only after both files are present.
-        folder.rename(UPLOADS_ROOT / document_id)
-
+    document_repository.create_document(
+        document_id, payload, data, _CONTENT_TYPE[kind]
+    )
     return {"document_id": document_id, **payload}
 
 

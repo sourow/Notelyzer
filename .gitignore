@@ -19,3 +19,8 @@ __pycache__/
 demo/backend/data/
 .superpowers/
 node_modules/
+
+# Application runtime data and large local model artifacts
+/backend/data/
+/AI Model (Fine tuned) for Notelyzer/
+/training/runs/

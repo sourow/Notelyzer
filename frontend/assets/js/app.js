@@ -2,11 +2,11 @@
  *  voice controls in voice-controls.js (Spec §5.5 demo slice), the live
  *  watcher (ink, pills, crops) in watcher.js (Spec §4.2 demo slice). */
 
-import { upload } from "./api.js?v=20261126-sharp-render";
-import { viewer } from "./document-viewer.js?v=20261126-sharp-render";
-import { chat } from "./tutor-chat.js?v=20261126-sharp-render";
-import { watcherDocumentOpened } from "./watcher.js?v=20261126-sharp-render";
-import { closeDocumentSession } from "./voice-controls.js?v=20261126-sharp-render";
+import { upload } from "./api.js?v=20261215-hybrid";
+import { viewer } from "./document-viewer.js?v=20261215-hybrid";
+import { chat } from "./tutor-chat.js?v=20261215-hybrid";
+import { watcherDocumentOpened } from "./watcher.js?v=20261215-hybrid";
+import { closeDocumentSession } from "./voice-controls.js?v=20261215-hybrid";
 
 const fileInput = document.getElementById("file-input");
 const uploadBtn = document.getElementById("upload-btn");

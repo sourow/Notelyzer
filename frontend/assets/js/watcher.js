@@ -8,8 +8,8 @@
  *  = translucent stroke), no eraser, no OCR — scanned pages
  *  send the crop with empty text_under_mark. */
 
-import { viewer } from "./document-viewer.js?v=20261126-sharp-render";
-import { chat } from "./tutor-chat.js?v=20261126-sharp-render";
+import { viewer } from "./document-viewer.js?v=20261215-hybrid";
+import { chat } from "./tutor-chat.js?v=20261215-hybrid";
 
 const inkCanvas = document.getElementById("ink-canvas");
 const inkCtx = inkCanvas.getContext("2d");
@@ -92,6 +92,7 @@ function startStroke(e) {
     points: [p],
     bounds: { x0: p.x, y0: p.y, x1: p.x, y1: p.y },
   };
+  watcher.onInkStarted?.();
   cancelDebounce();
   hidePill();
 }
@@ -414,6 +415,8 @@ export function watcherDocumentOpened() {
 }
 
 export const watcher = {
+  get drawing() { return active !== null; },
+  onInkStarted: null,
   setTool,
   contextSnapshot,
   imageForBounds,

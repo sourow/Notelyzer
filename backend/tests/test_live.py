@@ -1,4 +1,5 @@
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from app import app
@@ -38,3 +39,45 @@ def test_live_token_failures(monkeypatch):
     assert res.status_code == 502
     assert "internal provider detail" not in res.text
     assert client.post("/api/voice/live-token", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+
+
+@pytest.mark.parametrize("enabled, requested, helper", [
+    (False, True, True),
+    (True, False, True),
+    (True, True, False),
+    (True, True, True),
+])
+def test_document_tool_requires_server_and_browser_opt_in(monkeypatch, enabled, requested, helper):
+    settings = voice_controller.settings
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "server-only")
+    monkeypatch.setattr(settings, "LOCAL_EVIDENCE_ENABLED", enabled)
+    monkeypatch.setattr(settings, "LOCAL_TERM_HELPER_ENABLED", helper)
+    payloads = []
+
+    def issue(url, *, headers, json, timeout):
+        payloads.append(json)
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"name": "auth_tokens/test"})
+
+    monkeypatch.setattr(httpx, "post", issue)
+    params = {"document_evidence": "1"} if requested else {}
+    response = client.post("/api/voice/live-token", params=params)
+    assert response.status_code == 200
+    expected = {"token": "auth_tokens/test", "model": "models/gemini-3.8-live"}
+    setup = payloads[0]["bidiGenerateContentSetup"]
+    if enabled and requested:
+        expected.update(document_evidence=True, term_helper=helper)
+        tool, = setup["tools"][0]["functionDeclarations"]
+        assert tool["name"] == "find_supporting_passage"
+        assert set(tool["parameters"]["required"]) == {"query", "scope", "context_ref"}
+        assert set(tool["parameters"]["properties"]) == {"query", "scope", "context_ref"}
+    else:
+        assert "tools" not in setup
+    assert response.json() == expected
+
+
+def test_cross_origin_evidence_request_cannot_mint_token(monkeypatch):
+    monkeypatch.setattr(voice_controller.settings, "GEMINI_API_KEY", "server-only")
+    monkeypatch.setattr(voice_controller.settings, "LOCAL_EVIDENCE_ENABLED", True)
+    response = client.post("/api/voice/live-token?document_evidence=1",
+                           headers={"Origin": "https://other.example", "Sec-Fetch-Site": "same-site"})
+    assert response.status_code == 403

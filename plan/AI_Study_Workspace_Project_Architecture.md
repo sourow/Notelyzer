@@ -1,6 +1,6 @@
 # Notelyzer — AI Study Workspace Project Architecture
 
-**Version 2.6 · Student study workspace**
+**Version 2.7 · Student study workspace with hybrid local evidence and SQLite storage**
 
 Use `demo/` for setup, development, and testing of the current workspace. It runs on desktop and tablet browsers. A student can open a PDF or image, select text or circle a detail, then type or speak a question about it. The demo’s reader, watcher, and tutor are described below. Full-product targets are labeled where they extend that behavior. [Demo setup](../demo/README.md) · [Demo status](../demo/DEMO_PLAN.md)
 
@@ -50,9 +50,9 @@ flowchart LR
 
 At connection and page changes, the browser shares the rendered page with text from the current and adjacent pages. Selection changes and finished marks update the open session silently. A typed question, an Explain action, or a spoken question asks for an answer. Turning a page keeps the connection open. Ending the call releases audio resources and keeps the visible conversation. Closing or replacing the document ends its session and resets chat. [Page and question handling](../demo/frontend/assets/js/voice-controls.js) · [Document lifecycle](../demo/frontend/assets/js/app.js)
 
-### 2.1 Planned laptop mode
+### 2.1 Current laptop and SQLite-backed hybrid mode
 
-The single-user pilot would run FastAPI on the showcase laptop, with an optional LiquidAI LFM2.5-1.2B-Instruct (QAD-Q4_0) helper served by llama.cpp on loopback. Ordinary questions would go directly to Gemini Live. Gemini would interpret the page, marks and speech and give the complete explanation. The browser would play its audio and stream its transcript directly into chat. [Hybrid tutor plan](HYBRID_TUTOR.md)
+The single-user laptop setup runs FastAPI on loopback, with an optional LoRA-merged LiquidAI LFM2.5-1.2B-Instruct (Q4_K_M) helper served by Ollama on `127.0.0.1:11434`. Ordinary questions go directly to Gemini Live. Gemini interprets the page, marks and speech and gives the complete explanation. The browser plays its audio and streams its transcript directly into chat. [Hybrid tutor plan](HYBRID_TUTOR.md)
 
 ```mermaid
 flowchart LR
@@ -62,6 +62,8 @@ flowchart LR
     Gemini -->|Source request via the browser| Search
     Search -->|Verified excerpts and pages via the browser| Gemini
 ```
+
+New uploads store original source bytes in SQLite in 1 MiB chunks, alongside extracted page text, ownership metadata, completed tutor turns and usage records. The database preserves source hashes and exact page/character offsets. Existing `pages.json` documents are migrated lazily or through the idempotent migration script. [SQLite implementation](../backend/service/db.py) · [Document repository](../backend/service/document_repository.py)
 
 ---
 
@@ -76,9 +78,9 @@ flowchart LR
 
 ### 3.1 Provider routing
 
-The browser requests `POST /api/voice/live-token`. FastAPI uses its server-side `GEMINI_API_KEY` to mint a token constrained to `models/gemini-3.8-live`, audio output, and tutor output transcription. Students can type with the microphone off. The demo does not request a transcript of the student's speech. [Token configuration](../demo/backend/controller/voice_controller.py) · [Chat events](../demo/frontend/assets/js/tutor-chat.js)
+The browser requests `POST /api/voice/live-token`. FastAPI uses its server-side `GEMINI_API_KEY` to mint a token constrained to `models/gemini-3.8-live`, AUDIO output, input/output transcription, and sliding-window compression. Students can type with the microphone off. The token endpoint can additionally declare `find_supporting_passage` when `LOCAL_EVIDENCE_ENABLED` and the browser opt-in are both present. [Token configuration](../backend/controller/voice_controller.py) · [Chat events](../frontend/assets/js/tutor-chat.js)
 
-API callers can separately use the legacy HTTP tutor and recorded-audio routes (§7). The text route can switch to its configured fallback before streaming starts. The crop route uses the configured vision model, or extracted mark text when a vision model is unset. Speech synthesis uses the configured OpenRouter or Gemini TTS provider. A Live connection failure ends that browser session and the student can reconnect manually. [HTTP tutor](../demo/backend/controller/tutor_controller.py) · [Provider settings](../demo/backend/config.py)
+Legacy HTTP tutor and recorded-audio routes remain optional compatibility paths. The local Ollama helper runs only when `LOCAL_TERM_HELPER_ENABLED=1` and always uses loopback. It receives a 320-character transcript excerpt and returns a verbatim term or `null`; ordinary Gemini questions never wait for it. [Term helper](../backend/service/term_helper.py) · [Provider settings](../backend/config.py)
 
 ### 3.2 Historical OpenRouter budget
 
@@ -253,7 +255,7 @@ Remove only an identical duplicate selection or crop. For a mark, compare the pa
 
 **Start call** opens the microphone on HTTPS or localhost. An AudioWorklet sends mono PCM16 audio at the capture sample rate to the open Live session. The browser queues Gemini's 24 kHz PCM for playback and appends output-transcript chunks to the tutor bubble. An interruption stops queued playback. A new typed turn also stops playback before sending the question. The student can keep reading, marking, and changing pages during the call. Ending the call releases the microphone, socket, and audio context. [Audio worklet](../demo/frontend/assets/js/pcm-recorder-worklet.js) · [Session lifecycle](../demo/frontend/assets/js/live-session.js)
 
-**Planned term extraction.** Interruption and disconnect can both finalize a chat bubble. Start the optional background job only when Gemini reports `turnComplete` for an uninterrupted answer. If `interrupted` is also set, skip extraction. Give the helper the first 320 Unicode characters of that answer’s transcript, dropping a partial word at the cutoff. It may copy one explicitly named term of one to five words or return an empty result. Accept only a contiguous, case-sensitive, whole-word match in that excerpt. Keep an accepted term with its originating document and answer. Discard invalid, timed-out or stale results. [Chat turn handling](../demo/frontend/assets/js/tutor-chat.js) · [Training contract](../training/PLAN.md#corpus-and-model-input)
+**Implemented term extraction.** Interruption and disconnect can both finalize a chat bubble. Start the optional background job only when Gemini reports `turnComplete` for an uninterrupted answer. If `interrupted` is also set, skip extraction. Give the helper the first 320 Unicode characters of that answer’s transcript, dropping a partial word at the cutoff. It may copy one explicitly named term of one to five words or return an empty result. Accept only a contiguous, case-sensitive, whole-word match in that excerpt. Keep an accepted term with its originating document and answer. Discard invalid, timed-out or stale results. [Chat turn handling](../frontend/assets/js/tutor-chat.js) · [Term helper](../backend/service/term_helper.py) · [Training contract](../training/PLAN.md#corpus-and-model-input)
 
 ---
 
@@ -282,6 +284,8 @@ FastAPI starts in [demo/backend/app.py](../demo/backend/app.py). It registers th
 | POST | `/api/tutor/ask-crop` | HTTP clients submit a multipart image crop and question and receive server-sent events. |
 | POST | `/api/voice/transcribe`, `/api/voice/speak` | HTTP clients transcribe recorded audio or synthesize speech. |
 | GET | `/api/usage` | Summarizes logged HTTP tutor requests, token counts, and estimated cost. |
+| POST | `/api/tutor/term-hint` | Runs optional local extraction and returns `{term}` or `null`. |
+| POST | `/api/documents/{document_id}/supporting-passage` | Returns up to two exact excerpts with page, start, end, and quote. |
 
 **Proposed interfaces**
 
@@ -305,7 +309,7 @@ The demo retrieves evidence by page number, text selection, and mark geometry. O
 
 The current demo uses the page window described above.
 
-**Planned laptop lookup.** For a source request such as “Where did we learn that?”, FastAPI would search the `pages.json` of the open PDF bound to that question. `earlier_pages` searches strictly before the question’s anchor page. `open_document` searches the entire open PDF. Ordinary code would rank passages using Gemini’s query immediately, even if the helper is busy or offline. A relevant term already accepted from the referenced answer, such as `distributive property`, can supplement the query.
+**Implemented laptop lookup.** For a source request such as “Where did we learn that?”, FastAPI searches the extracted pages in SQLite for the open document bound to that question. `earlier_pages` searches strictly before the question’s anchor page. `open_document` searches the entire open PDF. Ordinary code would rank passages using Gemini’s query immediately, even if the helper is busy or offline. A relevant term already accepted from the referenced answer, such as `distributive property`, can supplement the query.
 
 Return up to two verbatim excerpts after checking each against its source character offsets and 1-based PDF page number. The browser would return the result on the originating Live socket and call ID, discarding it if the request was canceled or its context changed. Gemini would decide which excerpts support the answer and cite only those pages. If the PDF has no searchable text in scope or neither excerpt supports the answer, Gemini would say it could not verify a source. [Lookup and verification plan](GEMINI_LIVE_LOCAL_EVIDENCE_PLAN.md#finding-passages-in-the-open-pdf)
 
@@ -339,7 +343,7 @@ Planned OCR pipeline for searchable page text:
 
 ### 8.4 Sessions, Upload Limits & Cost Control
 
-**Demo.** Uploads use `demo/backend/data/uploads/demo/{document_id}/` with a source file and `pages.json`. The file route resolves the supplied ID without checking a caller session. Closing the reader clears browser state and leaves the stored file on disk. The upload handler reads the file before checking its configured size limit. [File route](../demo/backend/controller/documents_controller.py) · [Storage layout](../demo/backend/service/document_service.py)
+**Implemented SQLite storage.** New uploads store `documents`, `document_pages` and 1 MiB `document_chunks` in `backend/data/notelyzer.db`. Source files are streamed from the chunks with detected MIME and `Cache-Control: no-store`; the upload handler reads at most the configured limit plus one byte. Ownership, idle expiry and cascade deletion are transactional. Legacy `pages.json` files are migrated on access or with `backend/scripts/migrate_uploads_to_sqlite.py`. [File route](../backend/controller/documents_controller.py) · [Storage layout](../backend/service/document_repository.py)
 
 **Estimated first-question saving.** Removing one duplicate 800-character English selection would save roughly 200 Gemini input tokens on that interaction, or roughly 20 for 80 characters. A duplicate crop’s billed saving needs matched Live usage data. The change preserves image quality and complete answers and requires no extra model call. The separate 23% estimate assumes removing neighboring pages, which the default context includes. [Estimate and measurement plan](HYBRID_TUTOR.md#what-sending-the-target-once-saves)
 
@@ -367,7 +371,7 @@ Open items and lessons, kept visible so they are not forgotten. Move items here 
 
 - The extended viewport design in §4.1 includes desktop drag-to-pan and restoring the mark button after zoom settles. Both remain targets.
 - In matched Live sessions, score answer correctness and reasoning, measure time to first visible transcript text, and record whole-session usage. The November 13 HTTP estimates in §3.2 cover the legacy tutor. [Live acceptance checks](HYBRID_TUTOR.md#acceptance-checks)
-- Keep the optional local helper experimental and off by default. On the i5-1235U with four CPU threads, the untuned model correctly copied 0 of 17 named terms and correctly abstained in 0 of 7 cases on the revised validation split. The median warmed local request took 1.92 seconds. The training kit contains 165 labeled examples. Adapter training and end-to-end validation are pending. [Training and benchmark](../training/PLAN.md) · [Recorded predictions](../training/runs/base-validation-24.jsonl)
+- Keep the optional local helper experimental and off by default outside the laptop demo. The merged Q4_K_M model achieved 80.77% overall accuracy and 100% correct abstentions on 26 unseen examples. Ollama returned `distributive property` for a named example and `null` for abstention. Continue to evaluate source lookup with real constrained Gemini tokens and deployed HTTPS; simulated browser tests do not prove provider behavior. [Training and benchmark](../training/PLAN.md) · [Model instructions](<../AI Model (Fine tuned) for Notelyzer/instructions.md>)
 - English is the initial voice target. Bangla and Banglish remain language roadmap items.
 
 ### 9.2 Engineering quality
@@ -383,6 +387,10 @@ Use this document for the product overview, the [watcher spec](DOCUMENT_WATCHER_
 ---
 
 ## 10. Revision Notes
+
+### v2.7
+
+Implemented first-question evidence deduplication, Ollama term extraction, verified supporting-passage lookup with cancellation, frozen question references, and chunked SQLite storage for source documents, page text, tutor history, and usage. Added startup/periodic expiry cleanup, legacy migration, and 110 backend/43 frontend regression tests plus two real Chromium scenarios. Real Gemini tool round trips and deployed HTTPS remain separate acceptance work.
 
 ### v2.6
 

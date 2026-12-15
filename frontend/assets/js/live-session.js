@@ -2,9 +2,13 @@
 const endpoint = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
 
 export class LiveSession {
-  constructor(onContent, onClose) {
+  constructor(onContent, onClose, onFrame) {
     this.onContent = onContent;
     this.onClose = onClose;
+    this.onFrame = onFrame;
+    this.documentEvidence = false;
+    this.termHelper = false;
+    this.audioSeconds = 0;
     this.abort = new AbortController();
     this.sources = new Set();
     this.nextAudioTime = 0;
@@ -18,10 +22,13 @@ export class LiveSession {
     const timeout = setTimeout(() => this.close("Gemini Live connection timed out."), 20000);
     try {
       await this.context.resume();
-      const response = await fetch("/api/voice/live-token", { method: "POST", signal });
+      const tokenPath = this.onFrame ? "/api/voice/live-token?document_evidence=1" : "/api/voice/live-token";
+      const response = await fetch(tokenPath, { method: "POST", signal });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || "Could not start Gemini Live.");
       signal.throwIfAborted();
+      this.documentEvidence = Boolean(this.onFrame) && result.document_evidence === true;
+      this.termHelper = this.documentEvidence && result.term_helper === true;
       const ws = new WebSocket(endpoint + "?access_token=" + encodeURIComponent(result.token));
       this.socket = ws;
       ws.binaryType = "arraybuffer";
@@ -32,8 +39,9 @@ export class LiveSession {
         ws.onerror = () => this.close("Could not connect to Gemini Live.");
         ws.onmessage = ({ data }) => {
           if (signal.aborted) return;
+          let msg;
           try {
-            const msg = JSON.parse(typeof data === "string" ? data : new TextDecoder().decode(data));
+            msg = JSON.parse(typeof data === "string" ? data : new TextDecoder().decode(data));
             if (msg.error) throw new Error("Gemini rejected the session.");
             if (msg.setupComplete) {
               this.connected = true;
@@ -42,6 +50,10 @@ export class LiveSession {
             if (msg.serverContent) this.receive(msg.serverContent);
           } catch {
             this.close("Gemini Live could not process this session. Check model access.");
+            return;
+          }
+          if (this.documentEvidence && (msg.toolCall || msg.toolCallCancellation || msg.voiceActivity)) {
+            this.onFrame(msg);
           }
         };
       });
@@ -51,8 +63,16 @@ export class LiveSession {
   }
 
   sendParts(parts, turnComplete = false) {
-    if (!this.connected) return;
+    if (!this.connected || this.socket.readyState !== WebSocket.OPEN) return;
     this.socket.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts }], turnComplete } }));
+  }
+
+  sendToolResponse(id, name, output) {
+    if (!this.documentEvidence || !this.connected || this.socket.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(JSON.stringify({ toolResponse: {
+      functionResponses: [{ id, name, response: { output } }],
+    } }));
+    return true;
   }
 
   async enableMic() {
@@ -81,6 +101,7 @@ export class LiveSession {
       const audio = { mimeType: "audio/pcm;rate=" + this.context.sampleRate,
         data: btoa(String.fromCharCode(...bytes)) };
       this.socket.send(JSON.stringify({ realtimeInput: { audio } }));
+      this.audioSeconds += bytes.byteLength / (2 * this.context.sampleRate);
     };
     this.input = this.context.createMediaStreamSource(stream);
     this.input.connect(this.recorder);

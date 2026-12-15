@@ -10,16 +10,33 @@ from queue import Queue
 import pymupdf
 import pytest
 import uvicorn
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, Response
 
 from app import FRONTEND_DIR, app
-from service import document_service
+from config import settings
+from service import document_service, term_helper
 
 
 @pytest.mark.skipif(not os.environ.get("LIVE_TEST_BROWSER"), reason="opt-in Chromium smoke test")
-def test_live_workspace(tmp_path, monkeypatch):
+@pytest.mark.parametrize("evidence", [False, True], ids=["watcher", "hybrid"])
+def test_live_workspace(tmp_path, monkeypatch, evidence):
     monkeypatch.setattr(document_service, "UPLOADS_ROOT", tmp_path / "uploads")
+    monkeypatch.setattr(settings, "LOCAL_EVIDENCE_ENABLED", evidence)
+    monkeypatch.setattr(settings, "LOCAL_TERM_HELPER_ENABLED", evidence)
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "isolated-test-key")
+
+    def issue_token(url, *, headers, json, timeout):
+        setup = json["bidiGenerateContentSetup"]
+        assert bool(setup.get("tools")) == evidence
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"name": "auth_tokens/mock"})
+
+    async def complete_term(messages):
+        return "distributive property" if "distributive property" in messages[1]["content"] else ""
+
+    monkeypatch.setattr(httpx, "post", issue_token)
+    monkeypatch.setattr(term_helper, "_completion", complete_term)
     site = FastAPI()
     results = Queue()
     script = Path(__file__).with_name("live_browser.js").read_text(encoding="utf-8")
@@ -34,7 +51,11 @@ def test_live_workspace(tmp_path, monkeypatch):
     @site.get("/fixture.pdf")
     def fixture():
         with pymupdf.open() as doc:
-            for text in ("First selected passage", "Second page content"):
+            pages = ("First selected passage", "Second page content")
+            if evidence:
+                pages = ("Contents", "The distributive property multiplies each term inside brackets.",
+                         "Exercises", "Division by a factor", "Practice", "3(x + 2) = 3x + 2")
+            for text in pages:
                 doc.new_page().insert_text((40, 40), text)
             return Response(doc.tobytes(), media_type="application/pdf")
 
@@ -55,7 +76,7 @@ def test_live_workspace(tmp_path, monkeypatch):
                 "--disable-background-networking", "--no-first-run",
                 "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
                 "--autoplay-policy=no-user-gesture-required", f"--user-data-dir={tmp_path / 'browser'}",
-                f"http://127.0.0.1:{port}/",
+                f"http://127.0.0.1:{port}/?mode={'hybrid' if evidence else 'watcher'}",
             ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as browser:
                 try:
                     assert results.get(timeout=45) == "passed"
