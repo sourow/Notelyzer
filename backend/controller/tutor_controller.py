@@ -6,16 +6,18 @@ from __future__ import annotations
 import base64
 import json
 import logging
-import re
 from typing import Iterator
 
 from service import ai_service
-from service import document_service
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from service import document_repository, document_service
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
 from config import settings
+from models.evidence import TermHintRequest, TermHintResponse
 from models.tutor import AskRequest
+from service import term_helper
+from service.local_evidence import require_same_origin
 from service.context_service import build_context
 from service.usage_logger import append as usage_append, summarize
 
@@ -23,7 +25,6 @@ router = APIRouter()
 
 logger = logging.getLogger(__name__)
 
-_ID_RE = re.compile(r"[0-9a-f]{12}")
 _HISTORY: dict[str, list[dict]] = {}
 
 # Crop uploads are page-region PNGs (Spec §4.2.9); 10 MB is generous.
@@ -31,17 +32,21 @@ _MAX_CROP_MB = 10
 _CROP_TYPES = {"image/png", "image/jpeg", "image/webp"}
 
 
-def _pages_path(document_id: str):
-    return document_service.UPLOADS_ROOT / document_id / "pages.json"
-
-
 def _load_document(document_id: str) -> dict:
-    if not _ID_RE.fullmatch(document_id):
-        raise HTTPException(status_code=404, detail="Document not found")
-    path = _pages_path(document_id)
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="Document not found")
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        return document_service.load_document(document_id)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+
+
+def _load_history(document_id: str) -> list[dict]:
+    if document_id not in _HISTORY:
+        history = document_repository.get_history(document_id)
+        if history:
+            _HISTORY[document_id] = history
+        else:
+            return []
+    return _HISTORY[document_id]
 
 
 @router.post("/api/tutor/ask")
@@ -51,7 +56,7 @@ async def ask(req: AskRequest):
     page_count = int(doc["page_count"])
     page = max(1, min(req.page, page_count))
     filename = doc.get("filename", "document")
-    history = _HISTORY.get(req.document_id, [])
+    history = _load_history(req.document_id)
     messages = build_context(
         [{**pg, "filename": filename} for pg in pages],
         page,
@@ -75,6 +80,8 @@ async def ask(req: AskRequest):
                         {"role": "assistant", "content": answer},
                     ]
                     _HISTORY[req.document_id] = (history + turn)[-12:]
+                    document_repository.append_turn(req.document_id, "user", req.question)
+                    document_repository.append_turn(req.document_id, "assistant", answer)
                     usage_append(
                         {
                             "model": settings.FAST_MODEL,
@@ -114,7 +121,7 @@ async def ask_crop(
     page_count = int(doc["page_count"])
     page = max(1, min(page, page_count))
     filename = doc.get("filename", "document")
-    history = _HISTORY.get(document_id, [])
+    history = _load_history(document_id)
 
     content_type = (crop.content_type or "").split(";")[0].strip().lower()
     if content_type not in _CROP_TYPES:
@@ -178,6 +185,8 @@ async def ask_crop(
                         {"role": "assistant", "content": answer},
                     ]
                     _HISTORY[document_id] = (history + turn)[-12:]
+                    document_repository.append_turn(document_id, "user", question)
+                    document_repository.append_turn(document_id, "assistant", answer)
                     usage_append(
                         {
                             "model": model,
@@ -195,6 +204,14 @@ async def ask_crop(
             yield f'data: {{"type": "error", "message": {json.dumps(message)}}}\n\n'
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
+@router.post("/api/tutor/term-hint", response_model=TermHintResponse)
+async def term_hint(req: TermHintRequest, request: Request):
+    if not settings.LOCAL_TERM_HELPER_ENABLED:
+        raise HTTPException(404, "Term helper is disabled")
+    require_same_origin(request)
+    return TermHintResponse(term=await term_helper.extract_term(req.transcript))
 
 
 @router.get("/api/usage")

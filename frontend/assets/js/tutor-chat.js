@@ -1,4 +1,4 @@
-import { viewer } from "./document-viewer.js?v=20261126-sharp-render";
+import { viewer } from "./document-viewer.js?v=20261215-hybrid";
 
 const messages = document.getElementById("chat-messages");
 const input = document.getElementById("chat-input");
@@ -49,14 +49,67 @@ async function ask(question, selection = "", mark = null) {
   return delivered;
 }
 
-function receive(content) {
+const smallNumbers = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+const tens = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+const numberWord = "(?:" + [...smallNumbers, ...tens, "hundred", "thousand"].join("|") + ")\\b";
+const pageReference = new RegExp("\\bpage\\s+(\\d+\\b|" + numberWord + "(?:[- ]+(?:and )?" + numberWord + ")*)", "g");
+
+// Spoken transcripts can spell out a PDF page number. The lookup API supports pages 1–200.
+function spokenNumber(n) {
+  if (n < 20) return smallNumbers[n];
+  if (n < 100) return tens[Math.floor(n / 10) - 2] + (n % 10 ? " " + smallNumbers[n % 10] : "");
+  return smallNumbers[Math.floor(n / 100)] + " hundred" + (n % 100 ? " " + spokenNumber(n % 100) : "");
+}
+
+function citedPassages(text, passages) {
+  const normalized = value => value.toLowerCase().replace(/\s+/g, " ").trim();
+  const transcript = normalized(text);
+  const quoted = Array.from(transcript.matchAll(/["“]([^"”]+)["”]/g), match => match[1].trim()).filter(Boolean);
+  // Compare the full number, so e.g. "page twenty-one" cannot select page twenty.
+  const references = new Set(Array.from(transcript.matchAll(pageReference),
+    match => match[1].replace(/-/g, " ").replace(/ and /g, " ")));
+  const pages = [...new Set(passages.map(p => p.page))].filter(page =>
+    Number.isInteger(page) && page >= 1 && page <= 200 &&
+    (references.has(String(page)) || references.has(spokenNumber(page))));
+  const cited = [];
+  for (const page of pages) {
+    const candidates = passages.filter(p => p.page === page);
+    if (pages.length === 1 && candidates.length === 1) {
+      cited.push(candidates[0]);
+      continue;
+    }
+    const matches = candidates.filter(({ quote }) => {
+      const source = normalized(quote);
+      return source && (transcript.includes(source) || quoted.some(words => source.includes(words)));
+    });
+    if (matches.length === 1) cited.push(matches[0]);
+  }
+  return cited;
+}
+
+function receive(content, onComplete) {
   const delta = content.outputTranscription?.text;
   if (delta) {
     answer ??= addBubble("assistant", "", "");
     answer.append(document.createTextNode(delta));
     messages.scrollTop = messages.scrollHeight;
   }
-  if (content.interrupted || content.turnComplete) finishAnswer();
+  if (!content.interrupted && !content.turnComplete) return;
+  const body = answer;
+  const transcript = body?.textContent || "";
+  finishAnswer();
+  if (content.interrupted || !onComplete) return;
+  const passages = onComplete(transcript);
+  if (!body || !passages?.length) return;
+  for (const { page, quote } of citedPassages(transcript, passages)) {
+    const label = document.createElement("span");
+    label.className = "chip";
+    label.textContent = "Source · PDF page " + page;
+    const excerpt = document.createElement("blockquote");
+    excerpt.textContent = quote;
+    body.parentElement.append(label, excerpt);
+  }
+  messages.scrollTop = messages.scrollHeight;
 }
 
 function finishAnswer() {

@@ -34,41 +34,13 @@ def append(usage: dict) -> None:
             row["input_tokens"] / 1e6 * settings.PRICE_IN_PER_M
             + row["output_tokens"] / 1e6 * settings.PRICE_OUT_PER_M
         )
-    with USAGE_FILE.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    from service import document_repository
+
+    document_repository.record_usage(row)
 
 
 def summarize() -> dict:
-    """Summarize the jsonl log for GET /api/usage."""
-    requests = 0
-    total_input = 0
-    total_output = 0
-    total_cost: Optional[float] = 0.0
-    any_cost = False
+    """Summarize usage rows for GET /api/usage."""
+    from service import document_repository
 
-    if USAGE_FILE.is_file():
-        with USAGE_FILE.open("r", encoding="utf-8") as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                row = json.loads(line)
-                requests += 1
-                inp = row.get("input_tokens")
-                out = row.get("output_tokens")
-                if isinstance(inp, (int, float)):
-                    total_input += inp
-                if isinstance(out, (int, float)):
-                    total_output += out
-                cost = row.get("cost_usd")
-                if isinstance(cost, (int, float)):
-                    total_cost += cost
-                    any_cost = True
-
-    estimated_cost = total_cost if any_cost else None
-    return {
-        "requests": requests,
-        "total_input_tokens": int(total_input),
-        "total_output_tokens": int(total_output),
-        "estimated_cost_usd": estimated_cost,
-    }
+    return document_repository.usage_summary()

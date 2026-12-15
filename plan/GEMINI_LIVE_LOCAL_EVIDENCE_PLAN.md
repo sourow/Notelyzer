@@ -6,6 +6,14 @@ A student on PDF page 6 asks about a circled equation. Gemini Live interprets th
 
 The first change is independent of retrieval. A typed or Explain question that starts a microphone-off connection can send its target twice. Combine its question and workspace snapshot in one turn. The optional 1.2B model has one later task, copying a term the tutor explicitly named. Ordinary questions never wait for local inference. [Question dispatch](../demo/frontend/assets/js/voice-controls.js) · [Transcript rendering](../demo/frontend/assets/js/tutor-chat.js)
 
+## Implementation status · 16 December 2026
+
+The first-question deduplication, local term helper, SQLite storage, passage-search API, browser tool-call handling, cancellation, and citation rendering are now implemented. The browser freezes each question’s document/page/revision/selection/mark reference and rejects stale work. New uploads store source bytes in 1 MiB SQLite chunks with SHA-256 hashes; legacy `pages.json` documents are migrated lazily or through `backend/scripts/migrate_uploads_to_sqlite.py`.
+
+Current verification: **110 backend tests and 43 frontend tests pass**, plus two real Chromium scenarios. Real Ollama returns `distributive property` for a named example and `null` for abstention. The frozen local-model benchmark is 80.77% overall accuracy and 100% abstentions. The remaining external acceptance step is a real constrained Gemini tool call and deployed HTTPS verification.
+
+The sections below retain the detailed design and acceptance plan for the implemented architecture.
+
 ## What the demo already gives us
 
 | Existing behavior | Consequence for this plan |
@@ -57,7 +65,7 @@ The browser initiates both connections. FastAPI reads the open upload on the sho
 
 ## The local model’s one task
 
-Use the released **LiquidAI LFM2.5-1.2B-Instruct, QAD-Q4_0 GGUF** on the proposed i5-1235U laptop with roughly 16 GB RAM. Start the optional job only after an uninterrupted Gemini answer completes. Give the model an excerpt of at most **320 characters** of the tutor’s output transcript. Ask it to copy **one explicitly named term of one to five words**, or return an empty result. [Model weights](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/blob/main/LFM2.5-1.2B-Instruct-QAD-Q4_0.gguf) · [Live transcript fields consumed by chat](../demo/frontend/assets/js/tutor-chat.js)
+Use the **LoRA-merged LiquidAI LFM2.5-1.2B-Instruct, Q4_K_M GGUF** on the i5-1235U laptop with roughly 16 GB RAM. Start the optional job only after an uninterrupted Gemini answer completes. Give the model an excerpt of at most **320 Unicode characters** of the tutor’s output transcript. Ask it to copy **one explicitly named term of one to five words**, or return an empty result. The merged model is stored in Ollama as `study-evidence:latest`. [Model instructions](<../AI Model (Fine tuned) for Notelyzer/instructions.md>) · [Live transcript fields consumed by chat](../frontend/assets/js/tutor-chat.js)
 
 For “The distributive property means the 3 multiplies each term,” accept `distributive property`. The app checks that the returned term is a contiguous, whole-word, case-sensitive match in that same excerpt. Reject a paraphrase such as `distributive law`, an overlong phrase, an invented term or an unusable response. Keep an accepted term with its answer and document for a later reference to that answer. Discard stale results after interruption, disconnect or document replacement. A missing term, a busy model or a timeout leaves the chat and the next question free to proceed.
 
@@ -164,16 +172,21 @@ The first host is a single-user laptop. Bind FastAPI and the optional llama-serv
 - [ ] **5. Exercise the optional term helper.** On the laptop try a completed transcript that explicitly names `distributive property`. Check the 320-character input limit, one-to-five-word output and exact match. Reject a plausible paraphrase, a six-word answer and a term found only outside the excerpt. An interrupted turn, including a frame with both interruption and completion, must yield no term. Delay or stop the helper while issuing another ordinary question and a source follow-up. Verify both proceed and chat streams the Gemini transcript throughout.
 - [ ] **6. Exercise cancellation and voice.** Test duplicate and multiple call IDs, server cancellation, an unavailable sidecar and late HTTP success. Change the page, replace the document, interrupt the answer and reconnect. Require zero misattached citations or hints, zero sends on a replacement socket and zero lookups triggered by drawing alone. Use `isPrimary: true` for the browser fixture’s pen event. Try a stable-page question and a barge-in on a real microphone before promising spoken source lookup. [Browser runner](../demo/backend/tests/test_live_browser.py) · [Recorded fixture issue](../demo/DEMO_PLAN.md#delivery-and-remaining-checks)
 
-**Laptop launch for the optional term trial.** Run one server per terminal. A starting thread count of four leaves room for the browser. Record the build, model hash, peak memory and warm and cold timings on the actual laptop.
+**Laptop launch for the optional term trial.** Register the merged GGUF once, then run one FastAPI process. Record the Ollama build, model hash, peak memory, and warm/cold timings on the actual laptop.
 
 ```powershell
-llama-server.exe -m .\models\LFM2.5-1.2B-Instruct-QAD-Q4_0.gguf --alias study-evidence --host 127.0.0.1 --port 8080 -ngl 0 -t 4 -c 2048 -np 1 --jinja
+Set-Location 'E:\vscode\Notelyzer\AI Model (Fine tuned) for Notelyzer'
+& 'D:\Ollama\ollama.exe' create study-evidence -f .\Modelfile
+& 'D:\Ollama\ollama.exe' serve
 ```
 
+In a second PowerShell window:
+
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8080/health
+Invoke-RestMethod http://localhost:11434/api/tags
 $env:LOCAL_EVIDENCE_ENABLED = '1'
-Set-Location demo/backend
+$env:LOCAL_TERM_HELPER_ENABLED = '1'
+Set-Location 'E:\vscode\Notelyzer\backend'
 .\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 

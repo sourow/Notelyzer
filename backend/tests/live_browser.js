@@ -5,6 +5,10 @@ let calls = 0;
 let tokens = 0;
 let socket;
 const originalFetch = window.fetch;
+const hybrid = new URL(location.href).searchParams.get("mode") === "hybrid";
+const hintRequests = [];
+const hintReplies = [];
+const lookups = [];
 let stops = 0;
 const stopSource = AudioBufferSourceNode.prototype.stop;
 AudioBufferSourceNode.prototype.stop = function (...args) {
@@ -18,11 +22,24 @@ navigator.mediaDevices.getUserMedia = async constraints => {
   return microphone;
 };
 window.fetch = async (url, options) => {
-  if (url === "/api/voice/live-token") {
+  const path = new URL(url, location.href).pathname;
+  if (path === "/api/voice/live-token") {
     tokens++;
-    return Response.json({ token: "auth_tokens/mock", model: "models/gemini-3.8-live" });
+    return originalFetch(url, options);
   }
-  if (String(url).startsWith("/api/tutor/") || String(url).startsWith("/api/voice/")) {
+  if (path === "/api/tutor/term-hint" && hybrid) {
+    hintRequests.push(JSON.parse(options.body));
+    const response = await originalFetch(url, options);
+    const readJson = response.json.bind(response);
+    response.json = async () => {
+      const data = await readJson();
+      hintReplies.push(data.term);
+      return data;
+    };
+    return response;
+  }
+  if (path.endsWith("/supporting-passage")) lookups.push(JSON.parse(options.body));
+  if (path.startsWith("/api/tutor/") || path.startsWith("/api/voice/")) {
     throw new Error("Unexpected legacy request");
   }
   return originalFetch(url, options);
@@ -52,6 +69,63 @@ async function until(check, description) {
 }
 const assert = (ok, message) => { if (!ok) throw Error(message); };
 
+async function checkHybrid(id) {
+  const rule = "The distributive property multiplies each term inside brackets.";
+  for (let page = 2; page <= 6; page++) {
+    id("next-page").click();
+    await until(() => id("page-label").textContent === page + " / 6", "navigate to PDF page " + page);
+  }
+  async function ask(text) {
+    const completed = () => sent.filter(m => m.clientContent?.turnComplete);
+    const count = completed().length;
+    id("chat-input").value = text;
+    id("chat-form").requestSubmit();
+    await until(() => completed().length === count + 1, "submit " + text);
+    const parts = completed().at(-1).clientContent.turns[0].parts;
+    const ref = parts.map(p => p.text || "").join("\n").match(/context_ref:\s*(r\d+)\b/);
+    assert(ref, "Completed question missing workspace reference");
+    return ref[1];
+  }
+  function requestSource(callId, ref) {
+    socket.emit({ toolCall: { functionCalls: [{ name: "find_supporting_passage", id: callId,
+      args: { query: "Where did we learn that?", scope: "earlier_pages", context_ref: ref } }] } });
+  }
+  function responses(callId) {
+    return sent.flatMap(m => m.toolResponse?.functionResponses || []).filter(r => r.id === callId);
+  }
+  await ask("Explain this algebra step.");
+  const transcript = "You used the distributive property.";
+  socket.emit({ serverContent: { outputTranscription: { text: "You used the " } } });
+  assert(id("chat-messages").textContent.includes("You used the "), "Transcript did not stream");
+  socket.emit({ serverContent: { outputTranscription: { text: "distributive property." }, turnComplete: true } });
+  await until(() => hintReplies[0] === "distributive property", "validated local hint");
+  assert(hintRequests[0].transcript === transcript && lookups.length === 0, "Ordinary explanation lookup or wrong transcript");
+
+  const ref = await ask("Where did we learn that?");
+  requestSource("call_source", ref);
+  await until(() => responses("call_source").length === 1, "source response");
+  const lookup = lookups[0];
+  assert(lookups.length === 1 && lookup.anchor_page === 6 && lookup.term_hint === "distributive property",
+    "Lookup did not use the preceding answer's term and bound page");
+  const output = responses("call_source")[0].response.output;
+  assert(output.status === "found" && output.passages[0].page === 2 && output.passages[0].quote === rule,
+    "Wrong source on original tool call");
+  socket.emit({ serverContent: { outputTranscription: { text: "The rule appears on PDF page 2." }, turnComplete: true } });
+  const answers = document.querySelectorAll("#chat-messages .assistant");
+  assert(answers.length === 2 && !answers[0].textContent.includes("Source") &&
+    /Source\s*·\s*PDF page 2/.test(answers[1].textContent) && answers[1].textContent.includes(rule),
+    "Verified quote missing from originating answer");
+  assert(id("page-label").textContent === "6 / 6", "Citation changed the student's page");
+
+  const stale = await ask("Where did we learn that?");
+  id("prev-page").click();
+  await until(() => id("page-label").textContent === "5 / 6", "invalidate original page");
+  requestSource("call_stale", stale);
+  await until(() => responses("call_stale").length === 1, "stale call did not settle");
+  assert(lookups.length === 1 && responses("call_stale")[0].response.output.status === "context_changed",
+    "Stale call retrieved evidence");
+}
+
 window.addEventListener("load", async () => {
   const id = name => document.getElementById(name);
   try {
@@ -61,6 +135,11 @@ window.addEventListener("load", async () => {
     id("file-input").files = transfer.files;
     id("file-input").dispatchEvent(new Event("change"));
     await until(() => !id("mic-btn").disabled, "PDF failed to open");
+    if (hybrid) {
+      await checkHybrid(id);
+      await fetch("/result", { method: "POST", body: JSON.stringify("passed") });
+      return;
+    }
     id("chat-input").value = "Explain page one";
     id("chat-form").requestSubmit();
     await until(() => sent.some(m => m.clientContent?.turnComplete), "typed question");

@@ -57,6 +57,13 @@ class Settings:
     GEMINI_API_KEY: str = _env("GEMINI_API_KEY", "")
     GEMINI_TTS_MODEL: str = _env("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")
     GEMINI_TTS_VOICE: str = _env("GEMINI_TTS_VOICE", "Kore")
+    LOCAL_EVIDENCE_ENABLED: bool = _env("LOCAL_EVIDENCE_ENABLED", "0").lower() in {"1", "true"}
+    LOCAL_TERM_HELPER_ENABLED: bool = _env("LOCAL_TERM_HELPER_ENABLED", "0").lower() in {"1", "true"}
+    OLLAMA_BASE_URL: str = _env("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+    OLLAMA_MODEL: str = _env("OLLAMA_MODEL", "study-evidence:latest")
+    DATABASE_PATH: str = _env("DATABASE_PATH", str(_BACKEND_ROOT / "data" / "notelyzer.db"))
+    DB_CHUNK_SIZE_BYTES: int = int(_env("DB_CHUNK_SIZE_BYTES", "1048576"))
+    DB_BUSY_TIMEOUT_MS: int = int(_env("DB_BUSY_TIMEOUT_MS", "5000"))
     HISTORY_TURNS: int = int(_env("HISTORY_TURNS", "6"))
     MAX_UPLOAD_MB: int = int(_env("MAX_UPLOAD_MB", "50"))
     PRICE_IN_PER_M: float = float(_env("PRICE_IN_PER_M", "0.50"))

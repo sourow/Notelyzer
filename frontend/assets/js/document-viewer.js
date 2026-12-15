@@ -430,6 +430,7 @@ function getSelectedText() {
 }
 
 export const viewer = {
+  get documentId() { return documentInfo?.document_id; },
   get pageReady() { return pageReady; },
   get zoom() { return zoom; },
   get isPinching() { return Boolean(pinch); },

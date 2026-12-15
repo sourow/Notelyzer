@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -7,8 +9,27 @@ from fastapi.staticfiles import StaticFiles
 from controller.documents_controller import router as documents_router
 from controller.tutor_controller import router as tutor_router
 from controller.voice_controller import router as voice_router
+from service import document_repository
 
-app = FastAPI(title="Notelyzer")
+
+@asynccontextmanager
+async def lifespan(_):
+    async def cleanup():
+        while True:
+            await asyncio.sleep(60)
+            document_repository.sweep_expired()
+
+    document_repository.sweep_expired()
+    task = asyncio.create_task(cleanup())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+app = FastAPI(title="Notelyzer", lifespan=lifespan)
 
 # Open CORS for local dev (vanilla-JS frontend served on another port).
 app.add_middleware(

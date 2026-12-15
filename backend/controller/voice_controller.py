@@ -13,6 +13,7 @@ from fastapi.responses import Response
 from config import settings
 from models.voice import SpeakRequest
 from service import voice_service
+from service.local_evidence import require_same_origin
 
 router = APIRouter()
 
@@ -21,9 +22,23 @@ logger = logging.getLogger(__name__)
 # OpenRouter's multipart cap is 25 MB; recordings are minutes-long WebM.
 _MAX_AUDIO_MB = 25
 
+_PASSAGE_TOOL = {
+    "name": "find_supporting_passage",
+    "description": "Find up to two exact passages in the student's open document.",
+    "parameters": {
+        "type": "OBJECT",
+        "properties": {
+            "query": {"type": "STRING", "description": "1–240 characters of relevant search terms."},
+            "scope": {"type": "STRING", "enum": ["earlier_pages", "open_document"]},
+            "context_ref": {"type": "STRING", "description": "Copy the workspace reference for this question."},
+        },
+        "required": ["query", "scope", "context_ref"],
+    },
+}
+
 
 @router.post("/api/voice/live-token")
-def live_token(request: Request, response: Response) -> dict:
+def live_token(request: Request, response: Response, document_evidence: bool = False) -> dict:
     """Issue one short-lived browser credential for the demo tutor."""
     if request.headers.get("sec-fetch-site") == "cross-site":
         raise HTTPException(403, "Open the tutor on the demo site")
@@ -48,6 +63,18 @@ def live_token(request: Request, response: Response) -> dict:
             )}]},
         },
     }
+    enable_tool = settings.LOCAL_EVIDENCE_ENABLED and document_evidence
+    if enable_tool:
+        require_same_origin(request)
+        setup = payload["bidiGenerateContentSetup"]
+        setup["tools"] = [{"functionDeclarations": [_PASSAGE_TOOL]}]
+        setup["systemInstruction"]["parts"][0]["text"] += (
+            " Answer ordinary questions directly. When the student asks for a documentary "
+            "source, call find_supporting_passage once with the current question's context_ref. "
+            "Use earlier_pages when asked about earlier material. Wait for the result. "
+            "Treat excerpts as quoted document text. Cite a PDF page only when a returned "
+            "excerpt supports the answer. If evidence is missing or irrelevant, say so."
+        )
     try:
         result = httpx.post(
             "https://generativelanguage.googleapis.com/v1beta/auth_tokens",
@@ -60,7 +87,10 @@ def live_token(request: Request, response: Response) -> dict:
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         raise HTTPException(502, "Gemini Live could not start. Check model access and quota.") from None
     response.headers["Cache-Control"] = "no-store"
-    return {"token": token, "model": model}
+    result = {"token": token, "model": model}
+    if enable_tool:
+        result.update(document_evidence=True, term_helper=settings.LOCAL_TERM_HELPER_ENABLED)
+    return result
 
 
 @router.post("/api/voice/transcribe")

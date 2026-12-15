@@ -5,14 +5,14 @@
 | Portal section | Reported score or point rule | What the team can substantiate today |
 |---|---|---|
 | MCP usage | **0/20** | No verified server built or used, client, transport, endpoint count, or cross-project reuse in the current inventory. |
-| Fine-tuning / adaptation | **0/5** · optional | The tutor uses pretrained Gemini with instructions and document context. No project-trained weights, adapters, or training run are recorded. |
+| Fine-tuning / adaptation | **Eligible for LoRA credit** | LiquidAI LFM2.5-1.2B-Instruct was adapted with LoRA and merged into a Q4_K_M GGUF. The frozen 26-example benchmark reports 80.77% overall accuracy and 100% abstentions. |
 | Workflow automation | **+1 per platform**, up to **4 base points** · **+2 for n8n** | Viewer events automate the tutor workflow. No listed automation platform has a verified execution in the build. |
-| Local / on-device LLMs | **+1 per runtime** · **+2 Ollama bonus** · **+2 per model**, up to **8 model points** | The laptop and candidate model are identified. A successful on-device inference run is still missing. |
-| Storage Targets (portal item 4) | **0 selected** in the archived submission. The supplied list gives no point formula. | Uploads and extracted page text use the local filesystem. Select **Local filesystem** if a custom entry is available. |
+| Local / on-device LLMs | **Ollama and LFM2.5 verified locally** | Ollama runs `study-evidence:latest` on the laptop. Real endpoint checks return `distributive property` for a named example and `null` for abstention. |
+| Storage Targets (portal item 4) | **SQLite implemented for new uploads; legacy files retained for compatibility** | New uploads use SQLite BLOB chunks with transactional metadata, page text, history, and usage. Select **SQLite/Relational** if accepted; retain **Local filesystem** only for legacy artifacts. |
 
 ## 1. MCP usage — inventory the team can demonstrate
 
-Keep the portal checkbox **“We built and/or used MCP servers / clients in this build”** clear pending a verifiable entry. The current tutor has FastAPI routes and a Gemini Live WebSocket. The submission also leaves development-time MCP usage unverified. A development client belongs in the inventory if its project-specific tool call can be shown. [Recorded MCP inventory](PRELIMINARY_SUBMISSION.md#4-ai-detail-development-provenance-and-optimization) · [Current provider routing](DEMO_LIVE_LINK_PLAN.md)
+Keep the portal checkbox **“We built and/or used MCP servers / clients in this build”** clear pending a verifiable entry. The current tutor has FastAPI routes and a Gemini Live WebSocket. The submission also leaves development-time MCP usage unverified. A development client belongs in the inventory if its project-specific tool call can be shown. [Recorded MCP inventory](PRELIMINARY_SUBMISSION.md#4-ai-detail-development-provenance-and-optimization) · [Current provider routing](GEMINI_LIVE_LOCAL_EVIDENCE_PLAN.md)
 
 Use one row per distinct server. If the team builds a server and also calls it, record both roles in the same row. Count transport endpoints separately from the tools exposed through them. For a stdio server, record the launch command and mark the network endpoint count as not applicable.
 
@@ -24,7 +24,7 @@ Use one row per distinct server. If the team builds a server and also calls it, 
 
 ## 2. Fine-tuning / adaptation — optional, 5 points
 
-The portal lists LoRA, QLoRA, full fine-tuning, distillation, instruction tuning, and embedding fine-tuning. **Skip this entry for now.** The project's tutor prompt and retrieved page text are inference inputs. LiquidAI performed the quantization-aware distillation for its published model. Credit for a team adaptation would require a training run performed for this project. [Model-use record](PRELIMINARY_SUBMISSION.md#4-ai-detail-development-provenance-and-optimization) · [Proposed local model](HYBRID_TUTOR.md)
+The portal lists LoRA, QLoRA, full fine-tuning, distillation, instruction tuning, and embedding fine-tuning. **Claim LoRA adaptation.** The team trained LiquidAI LFM2.5-1.2B-Instruct for structured educational term extraction, then merged the adapter into a Q4_K_M GGUF. The frozen benchmark reports 80.77% overall accuracy, 9/14 named terms, and 12/12 correct abstentions. Keep the training configuration, dataset splits, and evaluation output linked. [Model instructions](<../AI Model (Fine tuned) for Notelyzer/instructions.md>) · [Training plan](../training/PLAN.md)
 
 If testing later identifies a recurring failure, such as local notes altering equations, that gives the team a concrete training objective. Record the base model/revision, method, dataset source and size, training configuration, resulting checkpoint or adapter, and held-out results against the unmodified model.
 
@@ -41,7 +41,7 @@ The portal offers self-hosted n8n, Zapier, Make (Integromat), Apache Airflow, Te
 | Runtimes | Ollama, LM Studio, vLLM, llama.cpp, Apple MLX, GPT4All, Text Generation Inference (TGI), TensorRT-LLM, or a custom runtime |
 | Local model families | Kimi (Moonshot), DeepSeek (R1, V3, Coder), GLM (ChatGLM, GLM-4), Llama 3 / 3.1 / 3.2, Qwen 2 / 2.5, Mistral / Mixtral, Phi-3 / Phi-4, Gemma 2, Yi, or a custom model |
 
-**Planned first run.** Use llama.cpp on the i5-1235U laptop with approximately 16 GB RAM. Generate a worked note from a completed Gemini diagnosis using LiquidAI LFM2.5-1.2B-Instruct, QAD-Q4_0. Enter the exact name through **Add another local model** once the run succeeds. Record the runtime/version, model file and quantization, actual device used (CPU or Iris Xe), one sample input/output pair, and elapsed time. The served model and locally generated note are the evidence. [Architecture and example](HYBRID_TUTOR.md#what-the-student-experiences)
+**Verified first run.** Ollama serves the LoRA-merged LiquidAI LFM2.5-1.2B-Instruct Q4_K_M GGUF as `study-evidence:latest` on the i5-1235U laptop. A real `/api/tutor/term-hint` call returns `distributive property` for a named example and `null` for abstention. The frozen test run reports 80.77% overall accuracy and a 2.914-second median local request time on this Ollama setup. Record the runtime/version, model file and quantization, device, sample input/output pair, and elapsed time. [Model instructions](<../AI Model (Fine tuned) for Notelyzer/instructions.md>) · [Architecture and example](HYBRID_TUTOR.md#what-the-student-experiences)
 
 | Conditional scoring example | Calculation |
 |---|---:|
@@ -52,11 +52,11 @@ These are alternative runtime scenarios. Record both runtimes only if the team i
 
 ## 5. Storage Targets (portal item 4)
 
-**Current portal entry.** Leave all eight presets unchecked for the shipped study tutor. If the portal offers a custom field, enter **Local filesystem**. Suggested description: “Each upload gets a document directory containing the source file and a `pages.json` file with the extracted text for each page.” The legacy HTTP tutor also appends usage records to `usage.jsonl` and keeps recent conversation history in process memory. [Upload code](../demo/backend/service/document_service.py) · [Usage logger](../demo/backend/service/usage_logger.py) · [HTTP tutor history](../demo/backend/controller/tutor_controller.py) · [Archived portal entry](PRELIMINARY_SUBMISSION.md#3-data-lifecycle--engineering)
+**Current portal entry.** Select **SQLite / Relational** if accepted; otherwise enter **Local filesystem** for legacy artifacts. New uploads store document metadata, extracted page text, and original bytes as 1 MiB chunks in `backend/data/notelyzer.db`. Tutor history and usage are persisted in SQLite, while older `pages.json` and `usage.jsonl` artifacts remain only for migration compatibility. [Upload code](../backend/service/document_service.py) · [Document repository](../backend/service/document_repository.py) · [Usage logger](../backend/service/usage_logger.py) · [Tutor history](../backend/controller/tutor_controller.py) · [Archived portal entry](PRELIMINARY_SUBMISSION.md#3-data-lifecycle--engineering)
 
 | Portal target | Examples shown in the portal | Evidence in the shipped tutor |
 |---|---|---|
-| Relational | Postgres, MySQL | SQLite is planned for sessions and page text. Today the tutor reads page metadata from files. |
+| Relational | Postgres, MySQL | SQLite is implemented for documents, source chunks, extracted pages, tutor history, and usage. Legacy page metadata may also be read from files during migration. |
 | NoSQL | Mongo, Dynamo, Firestore | The backend reads and writes ordinary JSON files on disk. |
 | Vector DB | pgvector, Pinecone, Weaviate | The viewer selects evidence by page, text selection, and mark geometry. |
 | Object Storage | S3, R2, GCS | The backend serves uploaded PDF and image files from its filesystem. |
@@ -65,8 +65,8 @@ These are alternative runtime scenarios. Record both runtimes only if the team i
 | Graph DB | Neo4j, ArangoDB | The deployed tutor has no recorded graph database integration. |
 | Cache / KV | Redis, Memcached | The HTTP tutor keeps recent turns in a Python dictionary inside the server process. |
 
-**Closest fit for a future entry.** The original architecture proposes SQLite with FTS5 for whole-document text search. A judge could upload a sample PDF, restart the local app, and search for a phrase on another page. Once that flow reads from a populated SQLite database, it would demonstrate relational storage and full-text search. Name SQLite explicitly if the portal accepts it. [Storage and search design](AI_Study_Workspace_Project_Architecture.md#81-large-documents--search)
+**Implemented relational storage.** SQLite now stores uploaded source bytes in 1 MiB chunks, extracted page text, tutor history, and usage records. A judge can upload a PDF, restart the app, and retrieve exact passages from another page through `POST /api/documents/{id}/supporting-passage`. Name SQLite explicitly if the portal accepts it. [Storage and search design](AI_Study_Workspace_Project_Architecture.md#81-large-documents--search)
 
 ## What to demonstrate first
 
-The first piece of evidence to collect is a local model run. It establishes whether the laptop can produce a correct note at a usable speed. If the team then wires the handoff through self-hosted n8n, the same student interaction can demonstrate two distinct rubric items. With one accepted custom model, **llama.cpp plus n8n would total 6 conditional points**, or **Ollama plus n8n would total 8**. These figures cover the workflow and local inference sections. Record the actual portal award after submitting the evidence.
+The local model run and SQLite migration path are now demonstrated. The remaining external evidence is a real constrained Gemini `find_supporting_passage` call and deployed HTTPS verification. The dry-run migration found 206 documents and 150 usage rows, but no live migration has been run. Preserve the real-versus-simulated distinction in the submission and keep original uploads as backups.
