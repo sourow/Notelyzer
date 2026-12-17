@@ -18,11 +18,16 @@ window.addEventListener("load", async () => {
 
   async function upload(name) {
     const pdf = await (await fetch("/fixture.pdf")).blob();
+    const input = id("document-file-input");
+    let pickerRequests = 0;
+    input.click = () => { pickerRequests++; }; // Avoid a native dialog in headless Chrome.
+    id("upload-document-btn").click();
+    assert(pickerRequests === 1, "Upload button did not request the file picker");
     const transfer = new DataTransfer();
     transfer.items.add(new File([pdf], name, { type: "application/pdf" }));
-    id("file-input").files = transfer.files;
-    id("file-input").dispatchEvent(new Event("change"));
-    await wait(() => id("doc-title").textContent === name && !id("upload-btn").disabled,
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change"));
+    await wait(() => id("doc-title").textContent === name && !id("upload-document-btn").disabled,
       "Upload did not complete");
   }
 

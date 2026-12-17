@@ -134,8 +134,8 @@ window.addEventListener("load", async () => {
     const pdf = await (await fetch("/fixture.pdf")).blob();
     const transfer = new DataTransfer();
     transfer.items.add(new File([pdf], "study.pdf", { type: "application/pdf" }));
-    id("file-input").files = transfer.files;
-    id("file-input").dispatchEvent(new Event("change"));
+    id("document-file-input").files = transfer.files;
+    id("document-file-input").dispatchEvent(new Event("change"));
     await until(() => !id("mic-btn").disabled, "PDF failed to open");
     if (hybrid) {
       await checkHybrid(id);
