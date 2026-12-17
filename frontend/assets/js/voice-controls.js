@@ -1,8 +1,8 @@
-import { LiveSession } from "./live-session.js?v=20261215-hybrid";
-import { viewer } from "./document-viewer.js?v=20261215-hybrid";
-import { watcher } from "./watcher.js?v=20261215-hybrid";
-import { chat } from "./tutor-chat.js?v=20261215-hybrid";
-import { EvidenceSession } from "./evidence-session.js?v=20261215-hybrid";
+import { LiveSession } from "./live-session.js?v=20261217-upload";
+import { viewer } from "./document-viewer.js?v=20261217-upload";
+import { watcher } from "./watcher.js?v=20261217-upload";
+import { chat } from "./tutor-chat.js?v=20261217-upload";
+import { EvidenceSession } from "./evidence-session.js?v=20261217-upload";
 
 const mic = document.getElementById("mic-btn");
 const status = document.getElementById("live-status");

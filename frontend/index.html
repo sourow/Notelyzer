@@ -8,16 +8,16 @@
   <link rel="stylesheet" href="vendor/pdfjs/pdf_viewer.css" />
   <!-- KaTeX via CDN (chat math rendering, finalized in tutor-chat.js). -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <link rel="stylesheet" href="assets/css/style.css?v=20261126-sharp-render" />
+  <link rel="stylesheet" href="assets/css/style.css?v=20261217-upload" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <script type="module" src="assets/js/auth-bootstrap.js?v=20261215-hybrid"></script>
+  <script type="module" src="assets/js/auth-bootstrap.js?v=20261217-upload"></script>
 </head>
 <body>
   <header class="toolbar">
     <div class="brand">Notelyzer</div>
-    <input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden />
-    <button id="upload-btn" class="btn primary" type="button">Upload document</button>
+    <input type="file" id="document-file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden />
+    <button id="upload-document-btn" class="btn primary" type="button" disabled>Upload document</button>
     <span id="doc-title" class="doc-title">No document</span>
     <div class="page-nav">
       <button id="prev-page" class="btn" type="button" disabled>&lt;</button>

@@ -1,4 +1,4 @@
-import { viewer } from "./document-viewer.js?v=20261215-hybrid";
+import { viewer } from "./document-viewer.js?v=20261217-upload";
 
 const messages = document.getElementById("chat-messages");
 const input = document.getElementById("chat-input");

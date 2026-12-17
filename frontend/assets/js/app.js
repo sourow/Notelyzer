@@ -2,20 +2,21 @@
  *  voice controls in voice-controls.js (Spec §5.5 demo slice), the live
  *  watcher (ink, pills, crops) in watcher.js (Spec §4.2 demo slice). */
 
-import { getCurrentDocument, upload } from "./api.js?v=20261215-hybrid";
-import { viewer } from "./document-viewer.js?v=20261215-hybrid";
-import { chat } from "./tutor-chat.js?v=20261215-hybrid";
-import { watcherDocumentOpened } from "./watcher.js?v=20261215-hybrid";
-import { closeDocumentSession } from "./voice-controls.js?v=20261215-hybrid";
+import { getCurrentDocument, upload } from "./api.js?v=20261217-upload";
+import { viewer } from "./document-viewer.js?v=20261217-upload";
+import { chat } from "./tutor-chat.js?v=20261217-upload";
+import { watcherDocumentOpened } from "./watcher.js?v=20261217-upload";
+import { closeDocumentSession } from "./voice-controls.js?v=20261217-upload";
 
-const fileInput = document.getElementById("file-input");
-const uploadBtn = document.getElementById("upload-btn");
+const fileInput = document.getElementById("document-file-input");
+const uploadBtn = document.getElementById("upload-document-btn");
 const docTitle = document.getElementById("doc-title");
 const tutorContext = document.getElementById("tutor-context");
 
 let uploadVersion = 0;
 
 uploadBtn.addEventListener("click", () => fileInput.click());
+uploadBtn.disabled = false; // Enable only after the picker listener is installed.
 
 fileInput.addEventListener("change", async () => {
   const file = fileInput.files && fileInput.files[0];

@@ -8,8 +8,8 @@
  *  = translucent stroke), no eraser, no OCR — scanned pages
  *  send the crop with empty text_under_mark. */
 
-import { viewer } from "./document-viewer.js?v=20261215-hybrid";
-import { chat } from "./tutor-chat.js?v=20261215-hybrid";
+import { viewer } from "./document-viewer.js?v=20261217-upload";
+import { chat } from "./tutor-chat.js?v=20261217-upload";
 
 const inkCanvas = document.getElementById("ink-canvas");
 const inkCtx = inkCanvas.getContext("2d");
