@@ -6,7 +6,9 @@ const { test } = require("node:test");
 test("the frontend loads one coherent version of every application module", () => {
   const root = path.resolve(__dirname, "..");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-  const entry = html.match(/src="(assets\/js\/app\.js\?v=[^"]+)"/)[1];
+  const entryMatch = html.match(/src="(assets\/js\/auth-bootstrap\.js\?v=[^"]+)"/);
+  assert.ok(entryMatch, "authenticated bootstrap entry is missing");
+  const entry = entryMatch[1];
   const base = new URL("https://notelyzer.test/");
   const entryUrl = new URL(entry, base);
   const version = entryUrl.search;
@@ -23,6 +25,9 @@ test("the frontend loads one coherent version of every application module", () =
     moduleUrls.set(url.pathname, url.href);
     const source = fs.readFileSync(path.join(root, url.pathname), "utf8");
     for (const match of source.matchAll(/from "(\.\/[^"\n]+\.js(?:\?[^"\n]*)?)"/g)) {
+      queue.push(new URL(match[1], url));
+    }
+    for (const match of source.matchAll(/import\("(\.\/[^"\n]+\.js(?:\?[^"\n]*)?)"\)/g)) {
       queue.push(new URL(match[1], url));
     }
   }

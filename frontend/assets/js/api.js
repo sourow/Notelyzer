@@ -23,6 +23,14 @@ export async function upload(file) {
   return response.json();
 }
 
+/** Latest persistent upload belonging to the current session's account. */
+export async function getCurrentDocument() {
+  const response = await fetch("/api/documents/current", { cache: "no-store" });
+  if (response.status === 204) return null;
+  if (!response.ok) throw new Error(await parseError(response));
+  return response.json();
+}
+
 /** URL of the original/normalized document file (for <img> or PDF.js). */
 export function fileUrl(documentId) {
   return `/api/documents/${documentId}/file`;

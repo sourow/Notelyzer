@@ -16,12 +16,15 @@ from fastapi.responses import HTMLResponse, Response
 
 from app import FRONTEND_DIR, app
 from config import settings
-from service import document_service, term_helper
+from service import auth_service, document_service, term_helper
 
 
 @pytest.mark.skipif(not os.environ.get("LIVE_TEST_BROWSER"), reason="opt-in Chromium smoke test")
-@pytest.mark.parametrize("evidence", [False, True], ids=["watcher", "hybrid"])
-def test_live_workspace(tmp_path, monkeypatch, evidence):
+@pytest.mark.parametrize("mode", ["watcher", "hybrid", "restore"])
+def test_live_workspace(tmp_path, monkeypatch, mode):
+    evidence = mode == "hybrid"
+    # Exercise the real cookie dependency instead of the legacy test override.
+    app.dependency_overrides.clear()
     monkeypatch.setattr(document_service, "UPLOADS_ROOT", tmp_path / "uploads")
     monkeypatch.setattr(settings, "LOCAL_EVIDENCE_ENABLED", evidence)
     monkeypatch.setattr(settings, "LOCAL_TERM_HELPER_ENABLED", evidence)
@@ -39,14 +42,29 @@ def test_live_workspace(tmp_path, monkeypatch, evidence):
     monkeypatch.setattr(term_helper, "_completion", complete_term)
     site = FastAPI()
     results = Queue()
-    script = Path(__file__).with_name("live_browser.js").read_text(encoding="utf-8")
+    script_name = "restore_browser.js" if mode == "restore" else "live_browser.js"
+    script = Path(__file__).with_name(script_name).read_text(encoding="utf-8")
 
-    @site.get("/")
-    def index():
-        html = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
+    def test_page(filename):
+        html = (FRONTEND_DIR / filename).read_text(encoding="utf-8")
         html = re.sub(r'<script defer src="https:[^"]+"></script>', "", html)
         html = re.sub(r'<link [^>]+href="https:[^"]+"[^>]*>', "", html)
         return HTMLResponse(html.replace("</head>", "<script>" + script + "</script></head>"))
+
+    @site.get("/login.html")
+    def login_page():
+        return test_page("login.html")
+
+    @site.get("/")
+    def index():
+        response = test_page("index.html")
+        if mode == "restore":
+            return response
+        _, token = auth_service.register("browser@example.com", "browser-test-password")
+        response.set_cookie(
+            "notelyzer_session", token, path="/", httponly=True, samesite="lax"
+        )
+        return response
 
     @site.get("/fixture.pdf")
     def fixture():
@@ -76,7 +94,7 @@ def test_live_workspace(tmp_path, monkeypatch, evidence):
                 "--disable-background-networking", "--no-first-run",
                 "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
                 "--autoplay-policy=no-user-gesture-required", f"--user-data-dir={tmp_path / 'browser'}",
-                f"http://127.0.0.1:{port}/?mode={'hybrid' if evidence else 'watcher'}",
+                f"http://127.0.0.1:{port}/?mode={mode}",
             ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as browser:
                 try:
                     assert results.get(timeout=45) == "passed"

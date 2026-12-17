@@ -418,6 +418,60 @@ body {
   background: #f0f0f6;
 }
 
+/* ---------- Account and login ---------- */
+
+.account-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.account-email {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #5a5f73;
+  font-size: 0.85rem;
+}
+
+.auth-error, .auth-form-error { color: #b42318; }
+.auth-form-error { min-height: 1.4em; }
+
+body.auth-page {
+  display: block;
+  overflow: auto;
+  background: #f3f4f8;
+}
+
+.auth-card {
+  width: min(760px, calc(100% - 32px));
+  margin: 48px auto;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.auth-card h1 { margin-bottom: 4px; }
+.auth-intro { color: #5a5f73; }
+.auth-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+.auth-forms form { display: grid; gap: 10px; }
+.auth-forms input {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+}
+.auth-forms .btn { margin-top: 6px; }
+.auth-password-hint { color: #5a5f73; font-weight: 400; }
+
 @media (max-width: 900px) {
   body { height: 100dvh; }
 
@@ -429,8 +483,12 @@ body {
   }
 
   .doc-title { flex: 1 1 5rem; min-width: 0; }
-  .page-nav, .tool-nav { margin-left: 0; gap: 3px; }
+  .page-nav, .tool-nav, .account-nav { margin-left: 0; gap: 3px; }
   .page-label { min-width: 3rem; }
+  .account-email { max-width: 140px; }
+  .auth-card { margin: 20px auto; padding: 20px; }
+  .auth-forms { grid-template-columns: 1fr; }
+  body.auth-page { height: auto; }
   .toolbar .btn { min-height: 34px; padding: 5px 8px; }
 
   .workspace-layout {

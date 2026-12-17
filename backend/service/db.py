@@ -2,13 +2,22 @@
 from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
+import time
 
 from config import settings
 
 
 _SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
+    user_id TEXT,
     storage_consent INTEGER NOT NULL DEFAULT 0,
     google_consent INTEGER NOT NULL DEFAULT 0,
     created_at REAL NOT NULL,
@@ -18,6 +27,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 CREATE TABLE IF NOT EXISTS documents (
     id TEXT PRIMARY KEY,
+    user_id TEXT,
     session_id TEXT,
     filename TEXT NOT NULL,
     doc_type TEXT NOT NULL,
@@ -28,6 +38,7 @@ CREATE TABLE IF NOT EXISTS documents (
     created_at REAL NOT NULL,
     last_access_at REAL NOT NULL,
     expires_at REAL NOT NULL,
+    persistent INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'active'
 );
 CREATE INDEX IF NOT EXISTS idx_documents_session ON documents(session_id);
@@ -63,6 +74,7 @@ CREATE INDEX IF NOT EXISTS idx_tutor_turns_history
 
 CREATE TABLE IF NOT EXISTS usage_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT,
     ts REAL NOT NULL,
     model TEXT NOT NULL,
     input_tokens INTEGER,
@@ -83,6 +95,52 @@ CREATE TABLE IF NOT EXISTS migration_sources (
 );
 """
 _initialized: set[Path] = set()
+
+
+def _table_columns(connection, table):
+    return {
+        row["name"]
+        for row in connection.execute(f"PRAGMA table_info({table})")
+    }
+
+
+def _upgrade_auth_schema(connection):
+    """Add account and document ownership to older databases."""
+    if "user_id" not in _table_columns(connection, "sessions"):
+        connection.execute("ALTER TABLE sessions ADD COLUMN user_id TEXT")
+
+    document_columns = _table_columns(connection, "documents")
+    if "user_id" not in document_columns:
+        connection.execute("ALTER TABLE documents ADD COLUMN user_id TEXT")
+    if "persistent" not in document_columns:
+        connection.execute(
+            "ALTER TABLE documents ADD COLUMN persistent INTEGER NOT NULL DEFAULT 0"
+        )
+    if "user_id" not in _table_columns(connection, "usage_logs"):
+        connection.execute("ALTER TABLE usage_logs ADD COLUMN user_id TEXT")
+
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_documents_user_current "
+        "ON documents(user_id, status, persistent, created_at)"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_usage_user ON usage_logs(user_id)"
+    )
+
+    if not claim_migration(connection, "schema:document-ownership-v1"):
+        return
+    accounts = connection.execute("SELECT id FROM users LIMIT 2").fetchall()
+    if len(accounts) == 1:
+        user_id = accounts[0]["id"]
+        connection.execute(
+            "UPDATE documents SET user_id=?, persistent=1 "
+            "WHERE user_id IS NULL AND status='active'",
+            (user_id,),
+        )
+        connection.execute(
+            "UPDATE usage_logs SET user_id=? WHERE user_id IS NULL",
+            (user_id,),
+        )
 
 
 def _database_path() -> Path:
@@ -106,7 +164,9 @@ def transaction():
     connection.execute("PRAGMA journal_mode = WAL")
     try:
         if path not in _initialized:
-            connection.executescript(_SCHEMA)
+            connection.executescript("BEGIN IMMEDIATE;\n" + _SCHEMA)
+            _upgrade_auth_schema(connection)
+            connection.commit()
             _initialized.add(path)
         connection.execute("BEGIN IMMEDIATE")
         yield connection
@@ -119,16 +179,24 @@ def transaction():
 
 
 def migration_complete(name):
-    with transaction() as connection:
-        return connection.execute(
+    path = Path(settings.DATABASE_PATH).resolve()
+    if not path.is_file():
+        return False
+    connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    try:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='migration_sources'"
+        ).fetchone()
+        return exists is not None and connection.execute(
             "SELECT 1 FROM migration_sources WHERE name=?", (name,)
         ).fetchone() is not None
+    finally:
+        connection.close()
 
 
-def mark_migration_complete(name):
-    import time
-    with transaction() as connection:
-        connection.execute(
-            "INSERT OR REPLACE INTO migration_sources(name, completed_at) VALUES (?, ?)",
-            (name, time.time()),
-        )
+def claim_migration(connection, name):
+    """Reserve a one-time migration in the transaction that also applies it."""
+    return connection.execute(
+        "INSERT OR IGNORE INTO migration_sources(name, completed_at) VALUES (?, ?)",
+        (name, time.time()),
+    ).rowcount == 1

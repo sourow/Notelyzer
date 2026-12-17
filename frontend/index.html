@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="assets/css/style.css?v=20261126-sharp-render" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <script type="module" src="assets/js/app.js?v=20261215-hybrid"></script>
+  <script type="module" src="assets/js/auth-bootstrap.js?v=20261215-hybrid"></script>
 </head>
 <body>
   <header class="toolbar">
@@ -31,6 +31,11 @@
       <button id="tool-highlighter" class="btn tool-btn" type="button" title="Highlighter">&#128396;</button>
       <button id="ink-undo" class="btn tool-btn" type="button" title="Undo last stroke">&#8617;</button>
       <button id="ink-clear" class="btn tool-btn" type="button" title="Close document" aria-label="Close document">&#10005;</button>
+    </div>
+    <div class="account-nav">
+      <span id="account-email" class="account-email"></span>
+      <button id="logout-btn" class="btn" type="button" hidden>Logout</button>
+      <span id="auth-error" class="auth-error" role="alert" hidden></span>
     </div>
   </header>
 

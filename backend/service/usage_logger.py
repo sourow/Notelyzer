@@ -14,7 +14,7 @@ DATA_DIR = BACKEND_ROOT / "data"
 USAGE_FILE = DATA_DIR / "usage.jsonl"
 
 
-def append(usage: dict) -> None:
+def append(usage: dict, *, user_id: str) -> None:
     """Append a single usage row to the jsonl log.
 
     Row shape: ``{ts, model, input_tokens, output_tokens, cost_usd}``.
@@ -36,11 +36,11 @@ def append(usage: dict) -> None:
         )
     from service import document_repository
 
-    document_repository.record_usage(row)
+    document_repository.record_usage(row, user_id=user_id)
 
 
-def summarize() -> dict:
-    """Summarize usage rows for GET /api/usage."""
+def summarize(*, user_id: str) -> dict:
+    """Summarize usage rows for the authenticated user."""
     from service import document_repository
 
-    return document_repository.usage_summary()
+    return document_repository.usage_summary(user_id=user_id)

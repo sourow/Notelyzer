@@ -4,7 +4,7 @@ the Task 4 review: a module-relative import 404'd and the app never booted —
 no test loaded the module graph)."""
 import re
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from fastapi.testclient import TestClient
 
@@ -27,6 +27,16 @@ def test_api_still_reaches_routers_after_mount():
     assert r.status_code == 200 and r.json() == {"status": "ok"}
 
 
+def test_login_page_and_assets_load():
+    client = TestClient(app.app)
+    page = client.get("/login.html")
+    assert page.status_code == 200
+    assert 'id="login-form"' in page.text
+    assert 'id="register-form"' in page.text
+    for url in re.findall(r'<script[^>]+src=["\']([^"\']+)["\']', page.text):
+        assert client.get(urljoin("/login.html", url)).status_code == 200
+
+
 def _relative_specs(text: str) -> list[str]:
     """Relative specifiers in import/export statements and new URL(..., import.meta.url)."""
     specs = []
@@ -34,6 +44,9 @@ def _relative_specs(text: str) -> list[str]:
         if m.group(1).startswith("."):
             specs.append(m.group(1))
     for m in re.finditer(r'new URL\(\s*["\']([^"\']+)["\']\s*,\s*import\.meta\.url', text):
+        if m.group(1).startswith("."):
+            specs.append(m.group(1))
+    for m in re.finditer(r'import\(\s*["\']([^"\']+)["\']\s*\)', text):
         if m.group(1).startswith("."):
             specs.append(m.group(1))
     return specs
@@ -56,13 +69,17 @@ def test_module_graph_loads():
         seen.add(url)
         r = client.get(url)
         assert r.status_code == 200, f"referenced asset 404s: {url}"
-        if url.rsplit(".", 1)[-1] in ("js", "mjs"):
+        if urlsplit(url).path.rsplit(".", 1)[-1] in ("js", "mjs"):
             # Browsers enforce strict MIME for module scripts.
             assert "javascript" in r.headers.get("content-type", ""), (
                 f"module served as {r.headers.get('content-type')!r} (browsers refuse it): {url}"
             )
             for spec in _relative_specs(r.text):
                 queue.append(urljoin(url, spec))
+
+    visited_paths = {urlsplit(url).path for url in seen}
+    assert "/assets/js/auth.js" in visited_paths
+    assert "/assets/js/app.js" in visited_paths
 
 
 def test_voice_ui_wired():

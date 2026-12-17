@@ -1,6 +1,6 @@
 # Notelyzer — AI Study Workspace Project Architecture
 
-**Version 2.7 · Student study workspace with hybrid local evidence and SQLite storage**
+**Version 2.8 · Student study workspace with simple account login, hybrid local evidence and SQLite storage**
 
 Use `demo/` for setup, development, and testing of the current workspace. It runs on desktop and tablet browsers. A student can open a PDF or image, select text or circle a detail, then type or speak a question about it. The demo’s reader, watcher, and tutor are described below. Full-product targets are labeled where they extend that behavior. [Demo setup](../demo/README.md) · [Demo status](../demo/DEMO_PLAN.md)
 
@@ -345,6 +345,8 @@ Planned OCR pipeline for searchable page text:
 
 **Implemented SQLite storage.** New uploads store `documents`, `document_pages` and 1 MiB `document_chunks` in `backend/data/notelyzer.db`. Source files are streamed from the chunks with detected MIME and `Cache-Control: no-store`; the upload handler reads at most the configured limit plus one byte. Ownership, idle expiry and cascade deletion are transactional. Legacy `pages.json` files are migrated on access or with `backend/scripts/migrate_uploads_to_sqlite.py`. [File route](../backend/controller/documents_controller.py) · [Storage layout](../backend/service/document_repository.py)
 
+**Implemented simple account login.** The main backend supports email/password registration, login, current-user lookup and logout through `/api/auth/*`. Passwords use salted PBKDF2 hashes; opaque seven-day sessions use the existing SQLite `sessions` table and a `notelyzer_session` HttpOnly, SameSite=Lax cookie that is Secure on HTTPS. The document, tutor and voice routers require an authenticated session, while health and auth routes remain public. A static login page and authenticated bootstrap protect the main workspace. This is intentionally an access gate for the existing shared workspace, not per-user document ownership or multi-tenant isolation. [Auth service](../backend/service/auth_service.py) · [Auth routes](../backend/controller/auth_controller.py) · [Login page](../frontend/login.html)
+
 **Estimated first-question saving.** Removing one duplicate 800-character English selection would save roughly 200 Gemini input tokens on that interaction, or roughly 20 for 80 characters. A duplicate crop’s billed saving needs matched Live usage data. The change preserves image quality and complete answers and requires no extra model call. The separate 23% estimate assumes removing neighboring pages, which the default context includes. [Estimate and measurement plan](HYBRID_TUTOR.md#what-sending-the-target-once-saves)
 
 **Full-product target.** Bind documents to an anonymous session, check ownership on private operations, and extend the same model to authenticated users. Add page-count limits, per-session rate limits, output caps, and an answer cache keyed by the crop and prompt.
@@ -387,6 +389,10 @@ Use this document for the product overview, the [watcher spec](DOCUMENT_WATCHER_
 ---
 
 ## 10. Revision Notes
+
+### v2.8
+
+Added the simple account login gate with salted PBKDF2 passwords, opaque SQLite-backed sessions, secure cookie attributes, protected API routers, a login/registration page, and an authenticated workspace bootstrap. Existing shared document, history and usage behavior remains unchanged; per-user ownership is explicitly out of scope. Verification: 126 backend tests and 51 frontend tests pass, plus two real Chromium scenarios using the authenticated bootstrap.
 
 ### v2.7
 

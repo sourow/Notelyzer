@@ -129,6 +129,8 @@ async function checkHybrid(id) {
 window.addEventListener("load", async () => {
   const id = name => document.getElementById(name);
   try {
+    await until(() => document.documentElement.dataset.workspaceReady === "true", "workspace module failed to load");
+    assert(id("account-email").textContent === "browser@example.com", "Fixture did not use its issued account cookie");
     const pdf = await (await fetch("/fixture.pdf")).blob();
     const transfer = new DataTransfer();
     transfer.items.add(new File([pdf], "study.pdf", { type: "application/pdf" }));
