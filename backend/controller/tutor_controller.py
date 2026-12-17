@@ -10,10 +10,11 @@ from typing import Iterator
 
 from service import ai_service
 from service import document_repository, document_service
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
 from config import settings
+from controller.auth_controller import require_user
 from models.evidence import TermHintRequest, TermHintResponse
 from models.tutor import AskRequest
 from service import term_helper
@@ -25,38 +26,27 @@ router = APIRouter()
 
 logger = logging.getLogger(__name__)
 
-_HISTORY: dict[str, list[dict]] = {}
-
 # Crop uploads are page-region PNGs (Spec §4.2.9); 10 MB is generous.
 _MAX_CROP_MB = 10
 _CROP_TYPES = {"image/png", "image/jpeg", "image/webp"}
 
 
-def _load_document(document_id: str) -> dict:
+def _load_document(document_id: str, user_id: str) -> dict:
     try:
-        return document_service.load_document(document_id)
+        return document_service.load_document(document_id, user_id=user_id)
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Document not found") from None
 
 
-def _load_history(document_id: str) -> list[dict]:
-    if document_id not in _HISTORY:
-        history = document_repository.get_history(document_id)
-        if history:
-            _HISTORY[document_id] = history
-        else:
-            return []
-    return _HISTORY[document_id]
-
-
 @router.post("/api/tutor/ask")
-async def ask(req: AskRequest):
-    doc = _load_document(req.document_id)
+async def ask(req: AskRequest, user: dict = Depends(require_user)):
+    user_id = user["id"]
+    doc = _load_document(req.document_id, user_id)
     pages = doc["pages"]
     page_count = int(doc["page_count"])
     page = max(1, min(req.page, page_count))
     filename = doc.get("filename", "document")
-    history = _load_history(req.document_id)
+    history = document_repository.get_history(req.document_id, user_id=user_id)
     messages = build_context(
         [{**pg, "filename": filename} for pg in pages],
         page,
@@ -75,20 +65,15 @@ async def ask(req: AskRequest):
                 elif event["type"] == "done":
                     usage = event["usage"]
                     answer = "".join(assistant_parts)
-                    turn = [
-                        {"role": "user", "content": req.question},
-                        {"role": "assistant", "content": answer},
-                    ]
-                    _HISTORY[req.document_id] = (history + turn)[-12:]
-                    document_repository.append_turn(req.document_id, "user", req.question)
-                    document_repository.append_turn(req.document_id, "assistant", answer)
+                    document_repository.append_exchange(req.document_id, req.question, answer, user_id=user_id)
                     usage_append(
                         {
                             "model": settings.FAST_MODEL,
                             "input_tokens": usage.get("input"),
                             "output_tokens": usage.get("output"),
                             "cost_usd": None,
-                        }
+                        },
+                        user_id=user_id,
                     )
                     yield f'data: {{"type": "done", "usage": {json.dumps(usage)}}}\n\n'
                     return
@@ -112,16 +97,18 @@ async def ask_crop(
     text_under_mark: str = Form(""),
     tool: str = Form("pen"),
     crop: UploadFile = File(...),
+    user: dict = Depends(require_user),
 ):
     """Multimodal ask (Live Watcher demo slice, Spec §5/§6): the crop of the
     student's pen/highlighter mark travels as a multipart file next to the
     question metadata. Same SSE contract as /api/tutor/ask."""
-    doc = _load_document(document_id)
+    user_id = user["id"]
+    doc = _load_document(document_id, user_id)
     pages = doc["pages"]
     page_count = int(doc["page_count"])
     page = max(1, min(page, page_count))
     filename = doc.get("filename", "document")
-    history = _load_history(document_id)
+    history = document_repository.get_history(document_id, user_id=user_id)
 
     content_type = (crop.content_type or "").split(";")[0].strip().lower()
     if content_type not in _CROP_TYPES:
@@ -180,20 +167,15 @@ async def ask_crop(
                 elif event["type"] == "done":
                     usage = event["usage"]
                     answer = "".join(assistant_parts)
-                    turn = [
-                        {"role": "user", "content": question},
-                        {"role": "assistant", "content": answer},
-                    ]
-                    _HISTORY[document_id] = (history + turn)[-12:]
-                    document_repository.append_turn(document_id, "user", question)
-                    document_repository.append_turn(document_id, "assistant", answer)
+                    document_repository.append_exchange(document_id, question, answer, user_id=user_id)
                     usage_append(
                         {
                             "model": model,
                             "input_tokens": usage.get("input"),
                             "output_tokens": usage.get("output"),
                             "cost_usd": None,
-                        }
+                        },
+                        user_id=user_id,
                     )
                     yield f'data: {{"type": "done", "usage": {json.dumps(usage)}}}\n\n'
                     return
@@ -215,5 +197,5 @@ async def term_hint(req: TermHintRequest, request: Request):
 
 
 @router.get("/api/usage")
-def usage():
-    return summarize()
+def usage(user: dict = Depends(require_user)):
+    return summarize(user_id=user["id"])

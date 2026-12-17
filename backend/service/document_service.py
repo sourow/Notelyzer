@@ -6,7 +6,6 @@ file and a ``pages.json`` sidecar.
 """
 from __future__ import annotations
 
-import json
 import re
 import uuid
 from io import BytesIO
@@ -62,35 +61,13 @@ def content_type_for(kind: str) -> str:
     return _CONTENT_TYPE[kind]
 
 
-def load_document(document_id: str, *, max_bytes: int | None = None) -> dict:
-    """Read extracted pages from SQLite, with legacy pages.json compatibility."""
+def load_document(document_id: str, *, max_bytes: int | None = None, user_id: str) -> dict:
+    """Read extracted pages only from an authenticated user's SQLite document."""
     if not re.fullmatch(r"[0-9a-f]{12}", document_id):
         raise FileNotFoundError
-    try:
-        return document_repository.load_document(document_id, max_bytes=max_bytes)
-    except FileNotFoundError:
-        path = UPLOADS_ROOT / document_id / "pages.json"
-        if not path.is_file():
-            raise FileNotFoundError
-        with path.open("rb") as source:
-            if max_bytes is None:
-                data = source.read()
-            else:
-                if path.stat().st_size > max_bytes:
-                    raise DocumentError("Extracted pages exceed the lookup size limit")
-                data = source.read(max_bytes + 1)
-                if len(data) > max_bytes:
-                    raise DocumentError("Extracted pages exceed the lookup size limit")
-        payload = json.loads(data.decode("utf-8"))
-        resolved = resolve_source(document_id)
-        if resolved is not None:
-            source_path, media_type = resolved
-            document_repository.ensure_document(
-                document_id, payload, source_path.read_bytes(), media_type
-            )
-        else:
-            document_repository.ensure_document(document_id, payload)
-        return payload
+    return document_repository.load_document(
+        document_id, max_bytes=max_bytes, user_id=user_id
+    )
 
 
 def extract_pdf_pages(data: bytes):
@@ -112,7 +89,7 @@ def extract_pdf_pages(data: bytes):
         raise DocumentError("corrupt PDF") from exc
 
 
-def store_upload(data: bytes, filename: str, kind: str) -> dict:
+def store_upload(data: bytes, filename: str, kind: str, *, user_id: str) -> dict:
     """Persist an upload and return the response payload."""
     if kind == "pdf":
         page_count, pages = extract_pdf_pages(data)
@@ -136,7 +113,8 @@ def store_upload(data: bytes, filename: str, kind: str) -> dict:
     }
     document_id = uuid.uuid4().hex[:12]
     document_repository.create_document(
-        document_id, payload, data, _CONTENT_TYPE[kind]
+        document_id, payload, data, _CONTENT_TYPE[kind],
+        user_id=user_id, persistent=True,
     )
     return {"document_id": document_id, **payload}
 

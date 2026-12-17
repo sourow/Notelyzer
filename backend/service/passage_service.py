@@ -85,9 +85,9 @@ def _check_deadline(deadline: float):
         raise TimeoutError
 
 
-def find_passages(document_id: str, request: PassageRequest, deadline: float) -> PassageResult:
+def find_passages(document_id: str, request: PassageRequest, deadline: float, *, user_id: str) -> PassageResult:
     _check_deadline(deadline)
-    texts = _page_texts(load_document(document_id, max_bytes=MAX_BYTES))
+    texts = _page_texts(load_document(document_id, max_bytes=MAX_BYTES, user_id=user_id))
     _check_deadline(deadline)
     if request.anchor_page > len(texts):
         raise InvalidAnchor

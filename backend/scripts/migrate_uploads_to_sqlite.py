@@ -1,6 +1,7 @@
 """Migrate legacy upload directories and usage.jsonl into SQLite idempotently."""
 import argparse
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -20,12 +21,24 @@ def _source_for(folder):
     return b"", "application/octet-stream"
 
 
-def migrate_uploads(root, usage_file=None, dry_run=False):
+def migrate_uploads(root, usage_file=None, dry_run=False, *, owner_email=None):
+    user_id = None
+    if not dry_run:
+        if not owner_email:
+            raise ValueError("An existing account must be specified with --owner-email")
+        with db.transaction() as connection:
+            account = connection.execute(
+                "SELECT id FROM users WHERE email=?", (owner_email.strip().casefold(),),
+            ).fetchone()
+        if account is None:
+            raise ValueError("The specified owner account does not exist")
+        user_id = account["id"]
+
     root = Path(root)
     migrated = skipped = usage_rows = 0
     if root.is_dir():
         for folder in sorted(root.iterdir()):
-            if not folder.is_dir() or len(folder.name) != 12 or not folder.name.islower():
+            if not folder.is_dir() or not re.fullmatch(r"[0-9a-f]{12}", folder.name):
                 continue
             sidecar = folder / "pages.json"
             if not sidecar.is_file():
@@ -36,20 +49,20 @@ def migrate_uploads(root, usage_file=None, dry_run=False):
                 continue
             if not dry_run:
                 source_bytes, mime = _source_for(folder)
-                document_repository.ensure_document(folder.name, payload, source_bytes, mime)
-                db.mark_migration_complete(f"document:{folder.name}")
+                if not document_repository.import_document(
+                    folder.name, payload, source_bytes, mime, user_id=user_id,
+                ):
+                    skipped += 1
+                    continue
             migrated += 1
 
     if usage_file and Path(usage_file).is_file() and not db.migration_complete(f"usage:{usage_file}"):
         with Path(usage_file).open(encoding="utf-8") as source:
-            for line in source:
-                if not line.strip():
-                    continue
-                usage_rows += 1
-                if not dry_run:
-                    document_repository.record_usage(json.loads(line))
-        if not dry_run:
-            db.mark_migration_complete(f"usage:{usage_file}")
+            rows = (json.loads(line) for line in source if line.strip())
+            if dry_run:
+                usage_rows = sum(1 for _ in rows)
+            else:
+                usage_rows = document_repository.import_usage(rows, f"usage:{usage_file}", user_id=user_id)
     return {"documents_migrated": migrated, "documents_skipped": skipped, "usage_rows": usage_rows}
 
 
@@ -58,8 +71,12 @@ def main():
     parser.add_argument("--root", type=Path, default=document_service.UPLOADS_ROOT)
     parser.add_argument("--usage-file", type=Path, default=None)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--owner-email", help="Existing account for imported documents and usage")
     args = parser.parse_args()
-    result = migrate_uploads(args.root, args.usage_file, args.dry_run)
+    try:
+        result = migrate_uploads(args.root, args.usage_file, args.dry_run, owner_email=args.owner_email)
+    except ValueError as exc:
+        parser.error(str(exc))
     print(json.dumps(result, ensure_ascii=False))
 
 

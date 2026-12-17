@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Notelyzer — Login</title>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261216-auth" />
+  <script type="module" src="assets/js/login.js?v=20261215-hybrid"></script>
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <div class="brand">Notelyzer</div>
+    <h1>Welcome back</h1>
+    <p class="auth-intro">Log in or create an account to open your study workspace.</p>
+    <p id="auth-error" class="auth-form-error" role="alert"></p>
+    <div class="auth-forms">
+      <section aria-labelledby="login-heading">
+        <h2 id="login-heading">Log in</h2>
+        <form id="login-form">
+          <label for="login-email">Email</label>
+          <input id="login-email" name="email" type="email" autocomplete="email" required />
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+          <button class="btn primary" type="submit">Log in</button>
+        </form>
+      </section>
+      <section aria-labelledby="register-heading">
+        <h2 id="register-heading">Create account</h2>
+        <form id="register-form">
+          <label for="register-email">Email</label>
+          <input id="register-email" name="email" type="email" autocomplete="email" required />
+          <label for="register-password">Password <span class="auth-password-hint">(8+ characters)</span></label>
+          <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" required />
+          <button class="btn" type="submit">Create account</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

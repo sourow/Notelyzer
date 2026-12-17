@@ -2,7 +2,7 @@
  *  voice controls in voice-controls.js (Spec §5.5 demo slice), the live
  *  watcher (ink, pills, crops) in watcher.js (Spec §4.2 demo slice). */
 
-import { upload } from "./api.js?v=20261215-hybrid";
+import { getCurrentDocument, upload } from "./api.js?v=20261215-hybrid";
 import { viewer } from "./document-viewer.js?v=20261215-hybrid";
 import { chat } from "./tutor-chat.js?v=20261215-hybrid";
 import { watcherDocumentOpened } from "./watcher.js?v=20261215-hybrid";
@@ -40,20 +40,32 @@ closeBtn?.addEventListener("click", () => {
   uploadBtn.textContent = "Upload document";
 });
 
+async function showDocument(response, version) {
+  if (!response || version !== uploadVersion) return;
+  closeDocumentSession();
+  docTitle.textContent = response.filename;
+  tutorContext.textContent = `Active context: page 1 of ${response.page_count}`;
+  await viewer.openDocument(response);
+  if (version !== uploadVersion) return;
+  chat.setDocument(response);
+  watcherDocumentOpened();
+}
+
+export async function restoreCurrentDocument() {
+  const version = uploadVersion;
+  try {
+    await showDocument(await getCurrentDocument(), version);
+  } catch (error) {
+    if (version === uploadVersion) throw error;
+  }
+}
+
 async function handleUpload(file) {
   const version = ++uploadVersion;
   uploadBtn.disabled = true;
   uploadBtn.textContent = "Uploading…";
   try {
-    const response = await upload(file);
-    if (version !== uploadVersion) return;
-    closeDocumentSession();
-    docTitle.textContent = response.filename;
-    tutorContext.textContent = `Active context: page 1 of ${response.page_count}`;
-    await viewer.openDocument(response);
-    if (version !== uploadVersion) return;
-    chat.setDocument(response); // reset chat history for the new document
-    watcherDocumentOpened(); // show the Select / Pen / Highlighter toolbar
+    await showDocument(await upload(file), version);
   } catch (err) {
     // Server message for unsupported / encrypted / oversized uploads (plan Step 3).
     if (version === uploadVersion) alert(`Upload failed: ${err.message}`);

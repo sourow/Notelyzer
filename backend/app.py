@@ -2,10 +2,12 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from controller.auth_controller import require_user
+from controller.auth_controller import router as auth_router
 from controller.documents_controller import router as documents_router
 from controller.tutor_controller import router as tutor_router
 from controller.voice_controller import router as voice_router
@@ -39,9 +41,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(documents_router)
-app.include_router(tutor_router)
-app.include_router(voice_router)
+app.include_router(auth_router)
+app.include_router(documents_router, dependencies=[Depends(require_user)])
+app.include_router(tutor_router, dependencies=[Depends(require_user)])
+app.include_router(voice_router, dependencies=[Depends(require_user)])
 
 
 @app.get("/api/health")

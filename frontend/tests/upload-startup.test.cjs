@@ -25,7 +25,7 @@ for (const closeId of ["ink-clear", "document-close", null]) {
       alert: message => assert.fail(message),
     });
     const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-      .replace(/^import .*;\r?\n/gm, "");
+      .replace(/^import .*;\r?\n/gm, "").replace("export async function", "async function");
     vm.runInContext(source, sandbox);
     elements.get("upload-btn").listeners.click();
     assert.equal(pickerOpened, 1);
