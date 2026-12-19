@@ -62,6 +62,18 @@ The [browser tests](backend/tests/test_live_browser.py) exercise the watcher, hy
 
 The local term helper scored **21/26** on held-out simulated English replies, including 9/14 named terms and 12/12 abstentions. This benchmark measures term extraction. See the [matched base](training/runs/matched-base-test.jsonl) and [tuned predictions](training/runs/round3-e3-test.jsonl).
 
+### Code navigation with Graphify
+
+We used Graphify to trace how the workspace reopens a saved document. The [generated report](graphify-out/GRAPH_REPORT.md) and [queryable graph](graphify-out/graph.json) cover the backend and frontend code, including their tests and excluding vendored PDF.js. Graphify 0.9.111 refreshed the local code graph with `graphify update .`.
+
+To reproduce the lookup, run this command from the repository root with Graphify installed.
+
+```sh
+graphify path backend_controller_documents_controller_current_document backend_service_db_transaction
+```
+
+Graphify found two calls. The [current document route](backend/controller/documents_controller.py#L81) passes the authenticated account ID to the [repository](backend/service/document_repository.py#L94), which opens a [SQLite transaction](backend/service/db.py#L153) to read the latest persistent upload.
+
 ### Project history
 
 The [original build prompt](plan/MASTER_PROMPT.md) records the competition brief. Its [contract tests](tests/test_master_prompt.py) check the prompt text. The [current architecture](plan/AI_Study_Workspace_Project_Architecture.md) describes the implemented account and storage behavior.
