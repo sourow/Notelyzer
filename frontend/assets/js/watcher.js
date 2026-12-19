@@ -1,12 +1,6 @@
-/** Live Watcher (Spec §4.2, demo slice): ink capture on Layer 1b, proximity
- *  clustering, tool-specific idle detection, the mark pill, composite crop
- *  generation, text-under-mark extraction, and context snapshots for voice
- *  (§4.2.10). Strokes are stored normalized (§9); engine math runs in
- *  canvas pixels via getBoundingClientRect (the §4.2 one-coordinate rule).
- *
- *  Demo simplifications (expire at graduation): one ink canvas (highlighter
- *  = translucent stroke), no eraser, no OCR — scanned pages
- *  send the crop with empty text_under_mark. */
+/** Group normalized pen and highlighter strokes on the current page.
+ *  Live context includes the composite crop and any intersecting PDF text.
+ *  Scanned pages supply the crop alone. */
 
 import { viewer } from "./document-viewer.js?v=20261217-upload";
 import { chat } from "./tutor-chat.js?v=20261217-upload";
@@ -25,9 +19,9 @@ const INK_STYLE = {
   highlighter: { color: "#ffe066", widthCss: 16, alpha: 0.22 },
 };
 const DEBOUNCE_MS = { pen: 1500, highlighter: 1000 };
-const GAP_CSS_PX = 60; // cluster join distance (Spec §4.2.3)
-const MIN_MARK_CSS_PX = 20; // accident filter (Spec §4.2.5)
-const PILL_HIDE_MS = 6000; // auto-hide (Spec §4.2.6)
+const GAP_CSS_PX = 60;
+const MIN_MARK_CSS_PX = 20;
+const PILL_HIDE_MS = 6000;
 
 let tool = "select";
 let strokes = []; // finished strokes on this page: {tool, points[{x,y}], bounds{x0,y0,x1,y1}} (normalized)
@@ -36,7 +30,7 @@ let debounceTimer = null;
 let pillTimer = null;
 let currentCluster = null; // {bounds, text, tool} for the visible pill
 
-/* ---------- tool switching (Spec §4.1) ---------- */
+/* ---------- tool switching ---------- */
 
 function setTool(next) {
   cancelStroke();
@@ -77,7 +71,7 @@ function normBoundsToCanvasPx(b) {
   };
 }
 
-/* ---------- stroke capture (Spec §4.2.1-2) ---------- */
+/* ---------- stroke capture ---------- */
 
 function startStroke(e) {
   if (tool === "select" || viewer.isPinching) return;
@@ -181,7 +175,7 @@ function redrawAll() {
   if (active?.tool === "highlighter") drawStroke(active);
 }
 
-/* ---------- clustering + idle detection (Spec §4.2.3-4) ---------- */
+/* ---------- clustering + idle detection ---------- */
 
 function expand(b, gap) {
   return {
@@ -243,7 +237,7 @@ function latestEligibleCluster() {
   const cluster = clusterStrokes().find((c) => c.strokes.includes(last));
   if (!cluster) return;
 
-  // Accident filter (Spec §4.2.5): tiny dots are not questions.
+  // Ignore accidental taps.
   const rect = inkCanvas.getBoundingClientRect();
   const wCss = (cluster.bounds.x1 - cluster.bounds.x0) * rect.width;
   const hCss = (cluster.bounds.y1 - cluster.bounds.y0) * rect.height;
@@ -252,7 +246,7 @@ function latestEligibleCluster() {
   return cluster;
 }
 
-/* ---------- the mark pill (Spec §4.2.6) ---------- */
+/* ---------- the mark pill ---------- */
 
 function describeCluster(cluster) {
   return {
@@ -292,7 +286,7 @@ pill.addEventListener("click", () => {
   chat.ask("Explain this mark", "", cluster);
 });
 
-/* ---------- text under a pen mark (Spec §4.2.8) ---------- */
+/* ---------- text under a pen mark ---------- */
 
 function textUnderMark(boundsNorm) {
   const rect = inkCanvas.getBoundingClientRect();
@@ -318,7 +312,7 @@ function container() {
   return inkCanvas.parentElement;
 }
 
-/* ---------- composite crop (Spec §4.2.9) ---------- */
+/* ---------- composite crop ---------- */
 
 function imageForBounds(boundsNorm) {
   const doc = viewer.docCanvasEl;
@@ -346,7 +340,7 @@ function imageForBounds(boundsNorm) {
   return { inlineData: { mimeType: "image/jpeg", data: off.toDataURL("image/jpeg", 0.85).split(",")[1] } };
 }
 
-/* ---------- voice context snapshot (Spec §4.2.10) ---------- */
+/* ---------- voice context snapshot ---------- */
 
 function contextSnapshot() {
   let boundsNorm = null;

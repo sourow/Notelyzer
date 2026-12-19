@@ -1,63 +1,39 @@
-# Notelyzer hybrid tutor
+# Gemini Live and local evidence
 
-**Implemented laptop architecture · updated 16 December 2026.** A student circles a confusing step and asks one question. Gemini Live sees the page and mark, hears the student when the microphone is on, and gives the complete explanation. The browser plays the audio and streams Gemini’s transcript directly into chat. A local Ollama helper runs only after an uninterrupted answer and never replaces Gemini’s tutoring role. The public Render deployment is separate from the loopback-only local model.
+A student circles `3(x + 2) = 3x + 2` and asks why the expansion is wrong. Gemini sees the [page and mark](DOCUMENT_WATCHER_SPEC.md), explains the distributive property and streams its speech and transcript. If the student then types “Where did we learn that?”, Gemini can request exact passages from earlier pages.
 
-## How one question moves through the system
+## Enable source lookup
 
-```mermaid
-flowchart LR
-    Q["Question, page and exact target"] --> G["Gemini Live"]
-    G --> A["Spoken explanation and streaming transcript"]
-    A -->|After an uninterrupted answer| H["Optional local helper copies a named term"]
-    H -.->|Optional hint for a later source request| P["FastAPI searches SQLite pages"]
-    G -->|Source request via browser tool call| P
-    P -->|Up to two verified excerpts and PDF pages| G
-```
+Both features default to off in [backend/.env.example](../backend/.env.example). Edit `backend/.env` and restart FastAPI. The workspace still requires a Gemini key for Live tutoring.
 
-For a **first typed question, Explain selection or Explain mark** on a microphone-off connection, the browser captures the question and exact target at submission. It sends one completed turn containing the full workspace context, the original full-page image, the current selection or mark, the explicit target, and the question. If the target and ready-time snapshot are identical, only one copy is sent. If the mark changes during setup, both versions are preserved and the click-time target is identified. Microphone-first connections still send a passive page snapshot. [Question dispatch](../frontend/assets/js/voice-controls.js) · [Evidence lifecycle](../frontend/assets/js/evidence-session.js)
+| Setting | Effect |
+| --- | --- |
+| `LOCAL_EVIDENCE_ENABLED=1` | Advertises the passage tool when the browser requests a Live token with `document_evidence=1`. The lookup runs in Python and requires no local model. |
+| `LOCAL_TERM_HELPER_ENABLED=1` | With evidence enabled, allows the browser to request a term after an uninterrupted answer. |
+| `OLLAMA_BASE_URL` and `OLLAMA_MODEL` | Default to `http://127.0.0.1:11434` and `study-evidence:latest`. Ollama must run on the FastAPI host's loopback interface. See the [training and model guide](../training/PLAN.md). |
 
-## What the student experiences
+### 1. Bind evidence to a question
 
-**A circled algebra mistake.** The student circles `3(x + 2) = 3x + 2` and taps **Explain mark**. Gemini might say, “The distributive property means the 3 multiplies each term inside the brackets. Three times x is 3x, and three times 2 is 6, so the right side is 3x + 6.” Those words appear in chat as Gemini speaks. [Live configuration](../backend/controller/voice_controller.py) · [Transcript rendering](../frontend/assets/js/tutor-chat.js)
+The [token route](../backend/controller/voice_controller.py) scopes the credential to the Live model and includes the optional `find_supporting_passage` tool. The [browser](../frontend/assets/js/evidence-session.js) assigns a short `context_ref` to a question and records the document, page, revision and selection. Voice activity offsets help associate microphone input with the page shared at that time. Overlapping answers, interruptions and context changes invalidate attribution.
 
-After the uninterrupted answer finishes, the local helper may copy **one explicitly named term of one to five words** from **up to 320 Unicode characters** of that transcript. Here it could return `distributive property`. FastAPI accepts only a complete verbatim match in the same excerpt. An interruption, invalid result, busy worker, non-loopback address, or six-second timeout leaves the answer as delivered. [Term helper](../backend/service/term_helper.py)
+### 2. Extract an optional hint
 
-**A question about an earlier page.** The student then asks, “Where did we learn that?” If the accepted term is available, it can supplement Gemini’s query. Ordinary FastAPI code searches the extracted pages in SQLite and verifies exact page numbers and character offsets for up to two excerpts. Gemini decides which excerpt supports its answer and cites only relevant passages. [Passage service](../backend/service/passage_service.py) · [Passage lookup](../frontend/assets/js/passage-lookup.js)
+For a completed answer the browser can send the transcript to `POST /api/tutor/term-hint`. The [helper](../backend/service/term_helper.py) uses the [training formatter](../training/corpus.py) to send Ollama up to 320 Unicode characters, trimming a partial word at the end. It accepts only one to five complete words copied verbatim from that excerpt. In the example, the hint could be `distributive property`.
 
-## Storage and evidence lifecycle
+A busy worker, invalid answer or six-second timeout yields no hint. The browser never waits for a hint before displaying the answer. A later typed question referring back to that answer can use a ready hint on the same page.
 
-New uploads are stored in SQLite as:
+### 3. Retrieve exact text
 
-- Document metadata and ownership
-- Extracted page text and `has_text`
-- Original source bytes split into 1 MiB BLOB chunks
-- SHA-256 source integrity hashes
-- Completed tutor turns and usage rows
+Gemini supplies a query, scope and reference. The [browser lookup](../frontend/assets/js/passage-lookup.js) validates the arguments and derives the document ID and anchor page from its own snapshot. It allows one lookup per turn, deduplicates tool call IDs and aborts obsolete work. The browser allows five seconds for the result.
 
-`GET /api/documents/{id}/file` streams chunks in order with the detected MIME type and `Cache-Control: no-store`. Expired documents are removed at startup and every minute. Legacy `pages.json` files remain supported and migrate lazily when read. [SQLite connection](../backend/service/db.py) · [Document repository](../backend/service/document_repository.py)
+The authenticated [document route](../backend/controller/documents_controller.py) accepts `earlier_pages` or `open_document` and checks ownership. [Search](../backend/service/passage_service.py) has a four-second deadline, a 200-page limit and a 2 MiB cap on extracted UTF-8 text. These limits apply to lookup independently of the upload size limit.
 
-The browser freezes the document, page, revision, selection, and target under a short `context_ref`. A reference is valid only while that context is current. Pending work is canceled or marked `context_changed` after a page change, replacement, interruption, or stale response. One lookup per turn is allowed, repeated IDs are deduplicated, and active calls settle within five seconds.
+Search ranks quoted phrases, weighted query words and optional hint words. It returns up to two non-overlapping excerpts with PDF page numbers and exact character offsets into the stored text. A blank scan can produce `no_text`. Other outcomes include `no_match` and `unavailable`.
 
-## What sending the target once saves
+### 4. Display citations
 
-A mocked first **Explain selection** sent one question and two dedicated copies of an 800-character selection. **Explain mark** likewise sent the same crop twice, in addition to the full-page image. Removing one identical copy requires no additional Gemini call.
+The browser returns verified excerpts to Gemini over the Live socket. The [transcript renderer](../frontend/assets/js/tutor-chat.js) shows a source chip and quotation when it can match a referenced page to a returned excerpt. Ambiguous references can be omitted. Exact offsets establish where the words came from. A reader still needs to judge whether they support the explanation.
 
-| Duplicate removed on an affected first question | Approximate Gemini input saving |
-|---|---|
-| One 800-character English selection | 200 text tokens |
-| One 80-character English selection | 20 text tokens |
-| One identical marked crop | Measure image tokens using matched Live usage data |
+## Evidence and limits
 
-The estimates use roughly four English characters per token. The earlier **23% estimate** assumed removing neighboring-page text and is a separate experiment. The default still includes neighboring pages and the full-quality image. [Google’s token guide](https://ai.google.dev/gemini-api/docs/tokens) · [Live usage fields](https://ai.google.dev/api/live#LiveUsageMetadata)
-
-## Acceptance evidence
-
-Current verification includes:
-
-- **110 backend tests and 43 frontend tests** covering uploads, SQLite chunks, ownership, history, usage, passage lookup, cancellation, stale references, and source attribution.
-- **Two real Chromium scenarios** covering the existing watcher and the hybrid flow.
-- A real Ollama smoke test returning `distributive property` for a named example and `null` for abstention.
-- The fine-tuned model’s frozen 26-example benchmark: **80.77% overall accuracy, 9/14 named terms, and 12/12 correct abstentions**.
-- SQLite migration dry runs validate existing `pages.json`, source chunks, and usage rows without changing original data.
-
-Before claiming equivalent production performance, run matched real Live sessions with the same document, question, mark, page sequence, model, tutor instruction, and microphone state. Measure correctness, median time to first visible transcript text, and whole-session usage. A real constrained-token `find_supporting_passage` round trip and deployed HTTPS check are still separate acceptance steps. [Detailed evidence plan](GEMINI_LIVE_LOCAL_EVIDENCE_PLAN.md) · [Live session billing](https://ai.google.dev/gemini-api/docs/live-api/best-practices#pricing-billing)
+[Backend lookup tests](../backend/tests/test_passage_lookup.py) cover matching, page ranges, Unicode boundaries and timeouts. [Browser-side checks](../frontend/tests/passage-lookup.test.cjs) cover cancellation and invalid references. [Chromium tests](../backend/tests/test_live_browser.py) simulate provider messages and local inference. The [held-out benchmark](../training/PLAN.md) measures extraction accuracy. Real Gemini tool calls, deployed latency and voice quality require separate live measurements.

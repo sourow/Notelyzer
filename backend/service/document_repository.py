@@ -219,16 +219,6 @@ def get_history(document_id, session_id=None, limit=12, *, user_id):
     return [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
 
 
-def clear_history(document_id, *, user_id):
-    with db.transaction() as connection:
-        connection.execute(
-            "DELETE FROM tutor_turns WHERE document_id=? AND EXISTS ("
-            "SELECT 1 FROM documents WHERE documents.id=tutor_turns.document_id "
-            "AND documents.user_id=?)",
-            (document_id, user_id),
-        )
-
-
 def record_usage(usage, *, user_id):
     with db.transaction() as connection:
         _record_usage(connection, usage, user_id)

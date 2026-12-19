@@ -1,5 +1,4 @@
-"""Voice controller (Spec §6): POST /api/voice/transcribe (multipart audio
-→ transcript) and POST /api/voice/speak (text → mp3 audio bytes)."""
+"""Issue Gemini Live credentials and serve the separate HTTP speech routes."""
 from __future__ import annotations
 
 import logging
@@ -39,11 +38,11 @@ _PASSAGE_TOOL = {
 
 @router.post("/api/voice/live-token")
 def live_token(request: Request, response: Response, document_evidence: bool = False) -> dict:
-    """Issue one short-lived browser credential for the demo tutor."""
+    """Issue one short-lived browser credential for the Live tutor."""
     if request.headers.get("sec-fetch-site") == "cross-site":
-        raise HTTPException(403, "Open the tutor on the demo site")
+        raise HTTPException(403, "Open the tutor on the workspace site")
     if not settings.GEMINI_API_KEY:
-        raise HTTPException(503, "Set GEMINI_API_KEY in demo/backend/.env to enable Live")
+        raise HTTPException(503, "Set GEMINI_API_KEY in backend/.env to enable Live")
     model = "models/gemini-3.8-live"
     now = datetime.now(timezone.utc)
     payload = {

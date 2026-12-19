@@ -52,7 +52,6 @@ def health():
     return {"status": "ok"}
 
 
-# Serve the vanilla-JS frontend on the same origin. Mounted AFTER the API
-# routers so /api/* routes match first (plan Task 4).
+# Mount last so API routes take precedence over the static site.
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

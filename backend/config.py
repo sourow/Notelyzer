@@ -1,10 +1,4 @@
-"""Application configuration.
-
-Every value is read from an environment variable with a sensible default, so
-the same code runs locally and in the demo environment without changes.
-Model IDs and the API key live only in the environment / .env file, never in
-code.
-"""
+"""Server configuration. Process settings override backend/.env."""
 import os
 from pathlib import Path
 
@@ -12,8 +6,7 @@ from pathlib import Path
 def load_env_file(path: str | Path) -> None:
     """Minimal .env loader (stdlib only).
 
-    uvicorn does not read ``.env`` itself and the demo has no dotenv
-    dependency, so Settings loads ``backend/.env`` at import. KEY=VALUE and
+    Settings loads ``backend/.env`` at import. KEY=VALUE and
     ``#`` comment lines; values may be single/double quoted. Existing
     environment variables always win over the file.
     """
@@ -41,7 +34,7 @@ def _env(name: str, default: str) -> str:
 
 
 class Settings:
-    """Notelyzer settings (Spec §3.2 fast-tier prices)."""
+    """Notelyzer settings, including optional HTTP tutor cost estimates."""
 
     OPENROUTER_API_KEY: str = _env("OPENROUTER_API_KEY", "")
     OPENROUTER_BASE_URL: str = _env("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")

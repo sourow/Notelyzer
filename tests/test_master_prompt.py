@@ -1,8 +1,4 @@
-"""Machine-checkable contracts for the Zero to Launch Master Prompt.
-
-These tests validate the prompt artifact, not the behavior of a website generated
-from it. Consumer-oriented buildability still requires a separate review.
-"""
+"""Check the published Zero to Launch build prompt independently of app behavior."""
 
 from pathlib import Path
 import re
@@ -10,262 +6,215 @@ import re
 
 PROMPT_PATH = Path(__file__).resolve().parents[1] / "plan" / "MASTER_PROMPT.md"
 PROMPT = PROMPT_PATH.read_text(encoding="utf-8")
-KNOWN_PORTAL_PLACEHOLDERS = {
-    "[EXACT PORTAL CHALLENGE TITLE]",
-    "[EXACT PORTAL CHALLENGE DESCRIPTION]",
-}
 
 
 def assert_contains(*required: str) -> None:
-    """Report every missing contract instead of stopping at the first one."""
-    missing = [value for value in required if value not in PROMPT]
-    assert not missing, "Missing prompt contracts: " + "; ".join(missing)
+    """Allow Markdown line wrapping and report all missing items together."""
+    text = " ".join(PROMPT.split())
+    missing = [value for value in required if value not in text]
+    assert not missing, "Missing prompt requirements: " + ", ".join(missing)
 
 
-def test_prompt_length_is_submittable():
+def test_submission_limits_and_no_placeholders():
     assert len(PROMPT.split()) >= 150
     assert len(PROMPT) <= 20_000
-
-
-def test_only_known_portal_placeholders_remain():
-    placeholders = set(re.findall(r"\[[A-Z][A-Z0-9 _-]+\]", PROMPT))
-    assert placeholders <= KNOWN_PORTAL_PLACEHOLDERS
-
-
-def test_roles_and_approvals_only_autonomy():
-    assert_contains(
-        "backend engineer",
-        "frontend engineer",
-        "QA engineer",
-        "security reviewer",
-        "documentation writer",
-        "Do not ask clarifying questions for routine choices",
-        "Approve, Continue, Yes, Deploy or Run",
-    )
-
-
-def test_minute_ten_keyless_vertical_slice():
-    assert_contains(
-        "Minutes 0–10",
-        "zero keys",
-        "sample-algebra",
-        "p1-step2",
-        "Prepared sample",
-        "Try a similar problem",
-        "View audit entry",
-        "34",
-        "20",
-    )
+    assert not re.findall(r"\[[A-Z][A-Z0-9 _-]+\]", PROMPT)
 
 
 def test_prompt_contains_no_secret_assignments():
+    # Check Markdown inline settings as well as standalone environment examples.
     assignment = re.compile(
-        r"^\s*[A-Z][A-Z0-9_]*(?:API_KEY|SECRET|TOKEN)[A-Z0-9_]*\s*=\s*(.*)$"
+        r"\b[A-Z_0-9]*(?:API_KEY|SECRET|TOKEN)[A-Z_0-9]*\s*=\s*([^\s`#]*)"
     )
     for line in PROMPT.splitlines():
-        match = assignment.match(line)
-        if match:
-            value = match.group(1).split("#", 1)[0].strip()
+        for value in assignment.findall(line):
             assert value in {"", "''", '""'}, "Prompt contains a nonblank secret assignment"
 
     credential_patterns = (
         r"AIza[0-9A-Za-z_-]{20,}",
-        r"sk-[A-Za-z0-9]{20,}",
+        r"sk-[A-Za-z0-9_-]{20,}",
         r"ghp_[A-Za-z0-9]{20,}",
     )
     for pattern in credential_patterns:
         assert not re.search(pattern, PROMPT), "Prompt contains a credential-like value"
 
 
-def test_no_frozen_demo_dependency():
-    forbidden = (
-        "from demo/",
-        "import demo/",
-        "copy demo/",
-        "copying demo/",
-        "depend on demo/",
-        "reuse demo/",
-    )
-    lowered = PROMPT.lower()
-    assert not any(value in lowered for value in forbidden)
-    assert "outside `demo/`" in PROMPT
-
-
-def test_session_consent_and_ownership_contract():
+def test_independent_build_and_approval_rules():
     assert_contains(
-        "POST /api/session",
+        "fresh project outside `demo/`",
+        "server-locked 60-minute final",
+        "Approve, Continue, Yes, Deploy or Run",
+        "Make routine choices autonomously",
+        "backend engineer, reader integrator and QA owner",
+    )
+    assert not re.search(
+        r"\b(?:from|import|copy|copying|depend on|reuse)\s+`?demo/", PROMPT, re.I
+    )
+
+
+def test_prepared_lesson_and_citation():
+    assert_contains(
+        "0–10 | Deploy FastAPI",
+        "sample document and prepared explanation",
+        "work with blank keys",
+        "sample-plant-growth",
+        "Prepared sample",
+        "page 1 step 2",
+        "separates evidence from inference",
+        "Cite and focus the originating page and line",
+    )
+
+
+def test_session_and_consent_contract():
+    assert_contains(
+        "`POST /api/session`",
+        "reuses a valid session",
+        "both grants initially false",
+        "HttpOnly, SameSite=Lax and Secure on HTTPS",
         "POST /api/session/consent",
-        "DELETE /api/session/consent/{provider}",
-        "notelyzer_session",
-        "HttpOnly",
-        "SameSite=Lax",
-        "Secure on HTTPS",
-        "SQLite",
-        "session_id",
-        "every private operation",
-        "provider-specific consent",
-        "shared samples",
-        "Session and consent records do not require storage consent",
-        "storage consent gates uploads and persisted tutor history",
-        "Create the cookie only when no valid session exists; otherwise reuse the consented session",
+        "{provider,accepted}",
+        "storage consent on the upload route",
+        "Google consent on the token route",
+        "403 if missing or withdrawn",
     )
 
 
-def test_document_lifecycle_contract():
+def test_consent_withdrawal_and_private_data_isolation():
     assert_contains(
+        "cancel pending setup",
+        "close the active socket and microphone in all open app tabs",
+        "Block fresh tokens until renewed consent",
+        "On storage withdrawal delete",
+        "private transcript in browser memory",
+        "Exclude private uploads and their contents from public evidence and logs",
+        "unique private test phrase",
+    )
+
+
+def test_document_validation_and_ownership():
+    assert_contains(
+        "POST /api/documents/upload",
         "MAX_UPLOAD_MB=50",
-        "limit+1",
-        "PDF/JPEG/PNG/WebP",
-        "decoded pixels",
-        "12-character lowercase hex",
-        "Atomically rename",
-        "Cache-Control: no-store",
+        "limit plus one byte",
+        "PDF/JPEG/PNG/WebP by signature",
+        "16,000,000 pixels",
+        "GET /api/documents/{document_id}/file",
         "DELETE /api/documents/{document_id}",
-        "one idle hour",
-        "startup and periodically",
-        "Discard late writes after deletion",
+        "404 for invalid, foreign, expired or deleted IDs",
+        "one-hour idle expiry",
+        "startup and every minute",
     )
 
 
-def test_tutor_stream_contract():
+def test_transactional_sqlite_storage():
     assert_contains(
-        "step?",
-        "16,000 characters",
-        "HISTORY_TURNS=6",
-        "text/event-stream",
-        '{type:"delta",text}',
-        '{type:"done",usage:{input,output}}',
-        '{type:"error",message}',
-        "before the first delta",
-        "Cancel upstream on disconnect",
-        "model that answered",
+        "DATABASE_PATH=backend/data/notelyzer.db",
+        "DB_CHUNK_SIZE_BYTES=1048576",
+        "document_pages",
+        "document_chunks",
+        "rolling back all rows on failure",
+        "exact source bytes and SHA-256",
+        "Cache-Control: no-store",
+        "migration idempotency",
     )
 
 
-def test_practice_contract_is_machine_readable():
+def test_local_term_helper_and_passage_lookup():
     assert_contains(
-        "POST /api/tutor/practice",
-        "JSON",
-        "multipart",
-        "{concept,citation:{page,step?},question,expectedAnswer,hint}",
-        "array of accepted strings",
-        "normalizes spacing/minus",
-        "same exercise",
-        "without a key",
+        "LOCAL_EVIDENCE_ENABLED=0",
+        "LOCAL_TERM_HELPER_ENABLED=0",
+        "OLLAMA_BASE_URL=http://127.0.0.1:11434",
+        "POST /api/tutor/term-hint",
+        "320-Unicode-character excerpt",
+        "one-to-five-word verbatim check",
+        "POST /api/documents/{id}/supporting-passage",
+        "{query,scope,anchor_page,term_hint?}",
+        "at most two exact `{page,start,end,quote}`",
+        "same-origin access",
     )
 
 
-def test_citation_contract_is_machine_readable():
+def test_live_token_constraints():
     assert_contains(
-        "[[cite:1:p1-step2]]",
-        "[[cite:2]]",
-        "question snapshot",
-        "invalid markers as plain text",
-        "click to focus",
+        "POST /api/voice/live-token",
+        "Sec-Fetch-Site: cross-site",
+        "uses: 1",
+        "`newSessionExpireTime` one minute ahead",
+        "`expireTime` 30 minutes ahead",
+        "bidiGenerateContentSetup",
+        "models/gemini-3.8-live",
+        'generationConfig.responseModalities:["AUDIO"]',
+        "inputAudioTranscription:{}",
+        "outputAudioTranscription:{}",
+        "contextWindowCompression:{slidingWindow:{}}",
+        "Google grant after the upstream request",
+        "Return only `{token,model}`",
+        "client-safe 502",
+    )
+
+
+def test_live_watcher_and_question_dispatch():
+    assert_contains(
+        "BidiGenerateContentConstrained",
+        "setupComplete",
+        "one token and one socket",
+        "current/adjacent text",
+        "16,000 characters per page",
+        "turnComplete:false",
+        "Questions and Explain actions use `turnComplete:true`",
+        "serverContent.inputTranscription.text",
+        "serverContent.outputTranscription.text",
+        "Bind answers and citations to the page and step at question time",
+    )
+
+
+def test_live_interruption_and_outage_recovery():
+    assert_contains(
+        "Stop playback on interruption",
+        "release tracks (including late grants)",
+        "Ignore late frames",
+        "Retry with a fresh token",
+        "Never replay a sent turn automatically",
+        "A denied microphone still permits typing",
+    )
+
+
+def test_reader_mobile_and_ink_requirements():
+    assert_contains(
+        "stack the reader and tutor",
+        "pinch zoom",
+        "mouse/touch text selection",
+        "normalized pen/highlighter strokes",
+        "Undo one stroke",
+        "Clear ink on page turns",
     )
 
 
 def test_required_public_routes():
     assert_contains(
-        "`/`, `/app`, `/demo-user`",
-        "`/admin`, `/demo-admin`",
-        "`/audit`",
-        "`/data`, `/security`",
-        "`/architecture`, `/docs`",
-        "`/presentation`, `/pitchdeck`",
+        "signed-out navigation and direct refresh",
+        "`/`",
+        "`/app`",
+        "`/data`",
+        "`/security`",
+        "`/architecture`",
+        "`/docs`",
+        "`/presentation`",
+        "`/pitchdeck`",
         "`/prompt`",
         "`/api/docs`",
-        "direct links and refresh",
-        "product docs at `/docs`",
     )
 
 
-def test_frontend_is_functional_showcase_not_design_project():
+def test_verification_and_handoff():
     assert_contains(
-        "toolbar",
-        "reader",
-        "evidence",
-        "composer",
-        "practice card",
-        "audit link",
-        "shared public navigation",
-        "rather than visual polish",
+        "python -m pytest tests",
+        "node --test frontend/tests/*.test.cjs",
+        "LIVE_TEST_BROWSER",
+        "fake mic and simulated Live messages",
+        "two independent cookie sessions",
+        "desktop and phone widths",
+        "Exercise every visible button and link",
+        "Compare the downloaded prompt with the saved input",
+        "Record real and simulated results separately",
     )
-    lowered = PROMPT.lower()
-    for removed_detail in ("pinch", "safe-area", "rotation"):
-        assert removed_detail not in lowered
-
-
-def test_reduced_mobile_scope():
-    assert_contains(
-        "basic touch selection",
-        "≤900 px",
-        "stack the reader above the tutor",
-    )
-    lowered = PROMPT.lower()
-    for removed_detail in ("pinch", "safe-area", "rotation"):
-        assert removed_detail not in lowered
-
-
-def test_voice_and_http_fallback_are_required():
-    assert_contains(
-        "BidiGenerateContentConstrained",
-        "turnComplete:false",
-        "mic permission separately",
-        "mic-off",
-        "stops playback",
-        "discards late frames",
-        "OpenRouter consent",
-        "/api/tutor/ask-crop",
-        "split UTF-8 and SSE records",
-        "restore the draft",
-        "Never auto-replay",
-    )
-
-
-def test_audit_event_lifecycle_is_deterministic():
-    assert_contains(
-        "crypto.randomUUID()",
-        "new Date().toISOString()",
-        "explanation|attempt|hint|completion",
-        "shown|correct|incorrect|first_try|after_hint",
-        "live|http|prepared",
-        "once per user action",
-        "intentional retries receive fresh IDs",
-        "sessionStorage",
-        "deep-link",
-        "Clear this tab’s trail",
-        "completed answer → `explanation/shown`",
-        "each submission → `attempt/correct|incorrect`",
-        "a miss → `hint/shown`",
-        "first success emits one `completion/first_try` when no hint occurred, otherwise `completion/after_hint`",
-        "retries share `attemptId` but receive fresh event IDs",
-    )
-
-
-def test_recorded_audio_is_not_sprint_scope():
-    assert "Do not build recorded STT/TTS" in PROMPT
-    assert "/audio/transcriptions" not in PROMPT
-    assert "/audio/speech" not in PROMPT
-
-
-def test_withdrawal_is_provider_specific():
-    assert_contains(
-        "withdrawal ends that provider’s calls",
-        "blocks transfers to that provider only until renewed consent",
-        "independently consented fallback providers and Prepared sample remain available",
-    )
-
-
-def test_verification_work_is_front_loaded():
-    assert_contains(
-        "Write and run backend/frontend/failure tests during Minutes 10–35",
-        "Run evidence checks during Minutes 35–50",
-        "Minutes 50–60 are reserved for",
-        "complete judged walkthrough",
-        "signed-out route refreshes",
-        "prompt-byte comparison",
-    )
-    final_checkpoint = PROMPT.split("## 4.", 1)[1]
-    assert "pytest backend/tests" not in final_checkpoint
-    assert "With credentials type mic-off" not in final_checkpoint

@@ -1,5 +1,5 @@
 """Acceptance tests for the opt-in supporting-passage API."""
-import json
+from functools import partial
 from threading import Event
 
 import pytest
@@ -7,38 +7,22 @@ from fastapi.testclient import TestClient
 
 from app import app
 from config import settings
-from service import document_service, passage_service
+from service import passage_service
 
 
 RULE = "Multiply each term inside the brackets by the factor outside."
+DOC_ID = "0123456789ab"
 
 
 @pytest.fixture
-def document_root(tmp_path, monkeypatch):
-    root = tmp_path / "uploads"
-    monkeypatch.setattr(document_service, "UPLOADS_ROOT", root)
+def write_document(make_document, monkeypatch):
     monkeypatch.setattr(settings, "LOCAL_EVIDENCE_ENABLED", True)
-    return root
-
-
-def write_document(root, pages, document_id="0123456789ab", page_count=None):
-    folder = root / document_id
-    folder.mkdir(parents=True)
-    payload = {
-        "filename": "study.pdf",
-        "doc_type": "pdf",
-        "page_count": len(pages) if page_count is None else page_count,
-        "pages": [
-            {"page": number, "text": text, "has_text": bool(text.strip())}
-            for number, text in enumerate(pages, 1)
-        ],
-    }
-    (folder / "pages.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    return partial(make_document, document_id=DOC_ID)
 
 
 @pytest.fixture
-def client(document_root):
-    write_document(document_root, [
+def client(write_document):
+    write_document([
         "Introduction to arithmetic.",
         RULE,
         "Examples are presented without the rule.",
@@ -52,7 +36,7 @@ def client(document_root):
 def lookup(client, **overrides):
     payload = {"query": "factor outside brackets", "scope": "earlier_pages", "anchor_page": 6}
     payload.update(overrides)
-    return client.post("/api/documents/0123456789ab/supporting-passage", json=payload)
+    return client.post(f"/api/documents/{DOC_ID}/supporting-passage", json=payload)
 
 
 def test_earlier_pages_returns_the_exact_rule_and_offsets(client):
@@ -85,8 +69,8 @@ def test_unrelated_query_returns_no_match(client):
     assert response.json() == {"status": "no_match", "passages": []}
 
 
-def test_textless_scope_returns_no_text(document_root):
-    write_document(document_root, ["", "   "])
+def test_textless_scope_returns_no_text(write_document):
+    write_document(["", "   "])
     client = TestClient(app)
     response = lookup(client, anchor_page=2)
     assert response.status_code == 200
@@ -98,7 +82,7 @@ def test_disabled_and_cross_origin_requests_are_rejected(client, monkeypatch):
     assert lookup(client).status_code == 404
     monkeypatch.setattr(settings, "LOCAL_EVIDENCE_ENABLED", True)
     response = client.post(
-        "/api/documents/0123456789ab/supporting-passage",
+        f"/api/documents/{DOC_ID}/supporting-passage",
         json={"query": "factor", "scope": "open_document", "anchor_page": 2},
         headers={"Origin": "https://elsewhere.example"},
     )
@@ -125,23 +109,25 @@ def test_invalid_requests_return_422(client, overrides):
     assert lookup(client, **overrides).status_code == 422
 
 
-def test_oversized_sidecar_and_page_count_return_unavailable(client, document_root):
-    oversized = document_root / "0123456789ab" / "pages.json"
-    payload = json.loads(oversized.read_text(encoding="utf-8"))
-    payload["padding"] = "x" * (2 * 1024 * 1024)
-    oversized.write_text(json.dumps(payload), encoding="utf-8")
-    client = TestClient(app)
-    response = lookup(client)
-    assert response.status_code == 503
-    assert response.json()["status"] == "unavailable"
+@pytest.mark.parametrize("extra, status", [("", 200), ("x", 503)])
+def test_extracted_text_limit_counts_utf8_bytes_across_pages(write_document, extra, status):
+    # The two pages total exactly 2 MiB before the optional extra byte.
+    write_document(["é" * (512 * 1024), "é" * (512 * 1024) + extra])
+    response = lookup(TestClient(app), anchor_page=1)
+    assert response.status_code == status
+    assert response.json() == {
+        "status": "unavailable" if extra else "no_match",
+        "passages": [],
+    }
 
 
-def test_page_limit_returns_unavailable(document_root):
-    write_document(document_root, ["text"] * 201)
+@pytest.mark.parametrize("count, status", [(200, 200), (201, 503)])
+def test_page_limit(write_document, count, status):
+    write_document(["text"] * count)
     client = TestClient(app)
     response = lookup(client, anchor_page=200)
-    assert response.status_code == 503
-    assert response.json()["status"] == "unavailable"
+    assert response.status_code == status
+    assert response.json()["status"] == ("no_match" if count == 200 else "unavailable")
 
 
 def test_deadline_returns_unavailable(client, monkeypatch):
@@ -153,10 +139,10 @@ def test_deadline_returns_unavailable(client, monkeypatch):
     assert response.json()["status"] == "unavailable"
 
 
-def test_search_scores_only_complete_words_at_window_edges(document_root):
+def test_search_scores_only_complete_words_at_window_edges(write_document):
     # The first window ends after "photo"; the next starts inside "sunflower".
     text = "data " * 55 + "sunflower " + "data " * 6 + "photochemistry matters."
-    write_document(document_root, [text, "Next page."])
+    write_document([text, "Next page."])
     with TestClient(app) as client:
         for fragment in ("photo", "ower"):
             response = lookup(client, anchor_page=2, query=fragment)
@@ -168,9 +154,9 @@ def test_search_scores_only_complete_words_at_window_edges(document_root):
         assert "photochemistry" in hit["quote"]
 
 
-def test_window_edge_keeps_accent_with_its_word(document_root):
+def test_window_edge_keeps_accent_with_its_word(write_document):
     text = "x " * 158 + "cafe\u0301 society"
-    write_document(document_root, [text, "Next page."])
+    write_document([text, "Next page."])
     with TestClient(app) as client:
         assert lookup(client, query="cafe", anchor_page=2).json()["status"] == "no_match"
         hit = lookup(client, query="café", anchor_page=2).json()["passages"][0]
@@ -178,7 +164,7 @@ def test_window_edge_keeps_accent_with_its_word(document_root):
         assert hit["quote"] == text[hit["start"]:hit["end"]]
 
 
-def test_slow_sidecar_returns_unavailable_while_read_is_pending(client, monkeypatch):
+def test_slow_read_returns_unavailable_while_read_is_pending(client, monkeypatch):
     release = Event()
     read_finished = Event()
     load_document = passage_service.load_document

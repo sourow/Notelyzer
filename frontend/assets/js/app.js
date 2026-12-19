@@ -1,6 +1,4 @@
-/** App wiring (Task 4): upload → viewer. Chat arrives in tutor-chat.js (Task 5),
- *  voice controls in voice-controls.js (Spec §5.5 demo slice), the live
- *  watcher (ink, pills, crops) in watcher.js (Spec §4.2 demo slice). */
+/** Coordinate uploads and account restoration with the viewer and tutor. */
 
 import { getCurrentDocument, upload } from "./api.js?v=20261217-upload";
 import { viewer } from "./document-viewer.js?v=20261217-upload";
@@ -78,7 +76,7 @@ async function handleUpload(file) {
   }
 }
 
-// Chat context chip follows the viewed page (full wiring in Task 5).
+// Keep the chat context label in sync with the reader.
 viewer.onPageChange = (n) => {
   if (viewer.pageCount > 0) {
     tutorContext.textContent = `Active context: page ${n} of ${viewer.pageCount}`;

@@ -1,4 +1,4 @@
-// Run from the repository root with: node demo/backend/check_gemini_key.mjs
+// Run from the repository root with: node backend/check_gemini_key.mjs
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -9,7 +9,7 @@ const model = "models/gemini-3.8-live";
 async function check() {
   if (existsSync(envFile)) process.loadEnvFile(envFile);
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) throw new Error("GEMINI_API_KEY is empty. Set it in demo/backend/.env.");
+  if (!key) throw new Error("GEMINI_API_KEY is empty. Set it in backend/.env.");
 
   let response;
   try {

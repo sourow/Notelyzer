@@ -1,6 +1,7 @@
 # Secrets & keys — never commit
 .env
-.env.production
+.env.*
+!.env.example
 *.key
 *.pem
 ssh-key-*
@@ -12,15 +13,30 @@ SKILL.md
 Thumbs.db
 .DS_Store
 
-# Python / demo runtime
+# Python and local development
 __pycache__/
 *.pyc
 .venv/
-demo/backend/data/
+.venv-study/
+.pytest_cache/
 .superpowers/
 node_modules/
+graphify-out/
+/temp.md
 
 # Application runtime data and large local model artifacts
 /backend/data/
+/demo/backend/data/
+/tests/prompt_live_slice/sessions.sqlite3*
 /AI Model (Fine tuned) for Notelyzer/
-/training/runs/
+/runs/
+/training/runs/*
+!/training/runs/base-validation.jsonl
+!/training/runs/base-validation-24.jsonl
+!/training/runs/matched-base-test.jsonl
+!/training/runs/matched-base-validation.jsonl
+!/training/runs/tuned-validation.jsonl
+!/training/runs/round2-validation.jsonl
+!/training/runs/round3-e2-validation.jsonl
+!/training/runs/round3-e3-validation.jsonl
+!/training/runs/round3-e3-test.jsonl

@@ -1,11 +1,8 @@
-/** Document viewer (Task 4): PDF.js canvas + selectable text layer for PDFs,
- *  drawImage for images. Exposes viewer.openDocument / setPage / currentPage /
- *  pageContainerEl. Plan Task 6 adds viewer.getSelection() on top of this. */
+/** PDF.js and image rendering, text selection, zoom and page navigation. */
 
 import * as pdfjsLib from "../../vendor/pdfjs/pdf.min.mjs";
 
-// Worker source MUST be set before any render call (plan Task 4 interface).
-// import.meta.url-based so the worker path cannot drift from the import above.
+// Resolve the worker next to the PDF.js import before the first render.
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   "../../vendor/pdfjs/pdf.worker.min.mjs",
   import.meta.url
@@ -239,8 +236,7 @@ workspace.addEventListener("gestureend", event => {
   safariGestureZoom = null;
 }, { passive: false });
 
-/** Keep the ink layer (Layer 1b, Spec §2) pixel-aligned with Layer 0.
- *  Resizing also wipes it — strokes are redrawn from the store by watcher. */
+/** Keep ink aligned with the document. Resizing clears the ink bitmap. */
 function syncInkCanvas() {
   inkCanvas.width = canvas.width;
   inkCanvas.height = canvas.height;
@@ -316,7 +312,7 @@ async function renderImage(url) {
 
   syncInkCanvas();
 
-  // Image pages have no text layer — selection stays empty (Task 6 hides the pill).
+  // Image pages have no selectable text.
   textLayerEl.replaceChildren();
 }
 
@@ -418,7 +414,7 @@ async function setPage(n) {
 prevBtn.addEventListener("click", () => setPage(page - 1));
 nextBtn.addEventListener("click", () => setPage(page + 1));
 
-/** Selected text from the PDF.js text layer (plan Task 6 interface).
+/** Selected text from the PDF.js text layer.
  *  Image pages have no text layer, so this is always "" there. Selections
  *  outside the page container (e.g. in the chat panel) are ignored. */
 function getSelectedText() {
@@ -463,15 +459,14 @@ export const viewer = {
   get docType() {
     return docType;
   },
-  /** Wrapper element holding canvas + text layer (plan Task 4 interface). */
+  /** Wrapper element holding the canvas and text layer. */
   get pageContainerEl() {
     return container;
   },
-  /** Layer 0 (clean document pixels) for the composite crop (Spec §4.2.9). */
+  /** Clean document pixels for the composite crop. */
   get docCanvasEl() {
     return canvas;
   },
-  /** Layer 1b ink canvas (Spec §2). */
   get inkCanvasEl() {
     return inkCanvas;
   },

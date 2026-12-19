@@ -1,4 +1,4 @@
-/* Notelyzer demo — layout per Spec §4: toolbar top, viewport left, tutor right. */
+/* Notelyzer workspace */
 
 :root {
   --toolbar-h: 52px;
@@ -137,13 +137,13 @@ body {
 
 .doc-layer { display: block; }
 
-/* ---------- Live Watcher ink layer + tools (Spec §2/§4.2 demo slice) ---------- */
+/* ---------- Live Watcher ink layer + tools ---------- */
 
 .ink-layer {
   position: absolute;
   inset: 0;
   pointer-events: none; /* select mode default; watcher.js flips it in ink tools */
-  touch-action: none;   /* Spec §7.1: stop the browser treating pen as scroll */
+  touch-action: none;   /* Prevent pen strokes from scrolling the page. */
   -webkit-user-select: none;
   user-select: none;
   z-index: 5;
@@ -289,7 +289,7 @@ body {
   background: #fff;
 }
 
-/* ---------- Voice controls (Spec §5.5, demo slice) ---------- */
+/* ---------- Voice controls ---------- */
 
 .mic-btn {
   flex: 0 0 auto;
@@ -328,7 +328,7 @@ body {
   outline-offset: -1px;
 }
 
-/* ---------- Chat bubbles (Task 5) ---------- */
+/* ---------- Chat bubbles ---------- */
 
 .bubble {
   max-width: 92%;
@@ -396,7 +396,7 @@ body {
   padding: 5px 14px;
 }
 
-/* ---------- Selection pill (Task 6) ---------- */
+/* ---------- Selection pill ---------- */
 
 .selection-pill {
   position: fixed;

@@ -1,6 +1,4 @@
-"""Tutor controller: POST /api/tutor/ask (SSE streaming ask),
-POST /api/tutor/ask-crop (pen-mark crop asks, Live Watcher demo slice),
-GET /api/usage."""
+"""HTTP tutor streams, per-account usage and optional local term extraction."""
 from __future__ import annotations
 
 import base64
@@ -26,7 +24,6 @@ router = APIRouter()
 
 logger = logging.getLogger(__name__)
 
-# Crop uploads are page-region PNGs (Spec §4.2.9); 10 MB is generous.
 _MAX_CROP_MB = 10
 _CROP_TYPES = {"image/png", "image/jpeg", "image/webp"}
 
@@ -99,9 +96,7 @@ async def ask_crop(
     crop: UploadFile = File(...),
     user: dict = Depends(require_user),
 ):
-    """Multimodal ask (Live Watcher demo slice, Spec §5/§6): the crop of the
-    student's pen/highlighter mark travels as a multipart file next to the
-    question metadata. Same SSE contract as /api/tutor/ask."""
+    """Stream an answer about a page crop using the same events as /api/tutor/ask."""
     user_id = user["id"]
     doc = _load_document(document_id, user_id)
     pages = doc["pages"]
@@ -149,8 +144,7 @@ async def ask_crop(
         }
         model = settings.VISION_MODEL
     else:
-        # Graceful degradation: no vision model configured → text-only ask
-        # carrying the text under the mark (Spec §4.2.8 covers typed PDFs).
+        # Without a vision model, include extracted text under the mark.
         note = "The student marked a region of the page with their pen."
         if text_under_mark.strip():
             note += f" Text under the mark: {text_under_mark.strip()}"

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import httpx
 import openai
@@ -10,8 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app
-from service import ai_service
-from service import document_service
+from service import ai_service, document_repository
 from config import settings
 
 
@@ -23,22 +21,6 @@ def _sse_events(body: str) -> list[dict]:
     return events
 
 
-def _make_doc(monkeypatch, tmp_path: Path, doc_id: str, pages: list[dict]) -> str:
-    """Craft pages.json into a temp upload dir and monkeypatch UPLOADS_ROOT."""
-    root = tmp_path / "uploads"
-    folder = root / doc_id
-    folder.mkdir(parents=True)
-    payload = {
-        "filename": f"{doc_id}.pdf",
-        "doc_type": "pdf",
-        "page_count": len(pages),
-        "pages": pages,
-    }
-    (folder / "pages.json").write_text(json.dumps(payload), encoding="utf-8")
-    monkeypatch.setattr(document_service, "UPLOADS_ROOT", root)
-    return doc_id
-
-
 def _monkeypatch_fallback(monkeypatch, events):
     def fake_stream(messages):
         for ev in events:
@@ -47,13 +29,8 @@ def _monkeypatch_fallback(monkeypatch, events):
     monkeypatch.setattr(ai_service, "stream_with_fallback", fake_stream)
 
 
-def test_ask_stream_returns_sse_deltas_and_done(monkeypatch, tmp_path):
-    doc_id = _make_doc(
-        monkeypatch,
-        tmp_path,
-        "000000000000",
-        [{"page": 1, "text": "Hello world", "has_text": True}],
-    )
+def test_ask_stream_returns_sse_deltas_and_done(monkeypatch, make_document):
+    doc_id = make_document(["Hello world"])
     events = [
         {"type": "delta", "text": "Hello "},
         {"type": "delta", "text": "world"},
@@ -76,13 +53,7 @@ def test_ask_stream_returns_sse_deltas_and_done(monkeypatch, tmp_path):
     assert evs[2]["usage"] == {"input": 10, "output": 5}
 
 
-def test_unknown_document_id_returns_404(monkeypatch, tmp_path):
-    _make_doc(
-        monkeypatch,
-        tmp_path,
-        "000000000000",
-        [{"page": 1, "text": "x", "has_text": True}],
-    )
+def test_unknown_document_id_returns_404(monkeypatch):
     _monkeypatch_fallback(monkeypatch, [])
     client = TestClient(app.app)
     r = client.post(
@@ -92,7 +63,7 @@ def test_unknown_document_id_returns_404(monkeypatch, tmp_path):
     assert r.status_code == 404, r.text
 
 
-def test_no_text_page_streams_with_hint(monkeypatch, tmp_path):
+def test_no_text_page_streams_with_hint(monkeypatch, make_document):
     captured = {}
 
     def fake_stream(messages):
@@ -102,12 +73,7 @@ def test_no_text_page_streams_with_hint(monkeypatch, tmp_path):
 
     monkeypatch.setattr(ai_service, "stream_with_fallback", fake_stream)
 
-    doc_id = _make_doc(
-        monkeypatch,
-        tmp_path,
-        "abcdef012345",
-        [{"page": 1, "text": "", "has_text": False}],
-    )
+    doc_id = make_document([""])
 
     client = TestClient(app.app)
     r = client.post(
@@ -122,13 +88,8 @@ def test_no_text_page_streams_with_hint(monkeypatch, tmp_path):
     assert hint in user_msg["content"]
 
 
-def test_provider_failure_emits_error_event(monkeypatch, tmp_path):
-    _make_doc(
-        monkeypatch,
-        tmp_path,
-        "000000000000",
-        [{"page": 1, "text": "x", "has_text": True}],
-    )
+def test_provider_failure_emits_error_event(monkeypatch, make_document):
+    doc_id = make_document(["x"])
 
     def fake_stream(messages):
         raise RuntimeError("provider down")
@@ -138,7 +99,7 @@ def test_provider_failure_emits_error_event(monkeypatch, tmp_path):
     client = TestClient(app.app)
     r = client.post(
         "/api/tutor/ask",
-        json={"document_id": "000000000000", "page": 1, "question": "q"},
+        json={"document_id": doc_id, "page": 1, "question": "q"},
     )
     assert r.status_code == 200, r.text
     evs = _sse_events(r.text)
@@ -223,15 +184,10 @@ def test_stream_completion_usage_chunk_empty_choices(monkeypatch):
     ]
 
 
-def test_primary_midstream_failure_no_duplication(monkeypatch, tmp_path):
+def test_primary_midstream_failure_no_duplication(monkeypatch, make_document, authenticated_user_id):
     """Primary dies mid-stream: client keeps exactly the 2 deltas, then the
     SSE error event; NO fallback attempt; no history entry for this ask."""
-    doc_id = _make_doc(
-        monkeypatch,
-        tmp_path,
-        "000000000002",
-        [{"page": 1, "text": "Hello world", "has_text": True}],
-    )
+    doc_id = make_document(["Hello world"])
     monkeypatch.setattr(settings, "FAST_MODEL", "fast-model")
     monkeypatch.setattr(settings, "FAST_MODEL_FALLBACK", "fallback-model")
 
@@ -261,9 +217,8 @@ def test_primary_midstream_failure_no_duplication(monkeypatch, tmp_path):
     ]
     assert calls == ["fast-model"], calls  # no fallback attempt
 
-    from controller import tutor_controller as _tc
-
-    assert doc_id not in _tc._HISTORY, _tc._HISTORY.get(doc_id)  # no history entry
+    assert document_repository.get_history(doc_id, user_id=authenticated_user_id) == []
+    assert client.get("/api/usage").json()["requests"] == 0
 
 
 def test_stream_with_fallback_yields_first_delta_live(monkeypatch):
@@ -301,21 +256,13 @@ def _raise_stream(exc):
     return fake_stream
 
 
-def test_provider_403_error_message_is_client_safe(monkeypatch, tmp_path):
-    """A 403 key-limit failure must surface a short client-safe message in
-    the SSE error event: no key-management URL, no key id, no raw provider
-    body (the owner saw the leak in the chatbox on 2026-11-20). Full detail
-    stays in server logs only."""
-    doc_id = _make_doc(
-        monkeypatch,
-        tmp_path,
-        "000000000003",
-        [{"page": 1, "text": "x", "has_text": True}],
-    )
+def test_provider_403_error_message_is_client_safe(monkeypatch, make_document):
+    """Keep the key-management URL and provider details out of the SSE event."""
+    doc_id = make_document(["x"])
     leaky = (
         "Error code: 403 - Key limit exceeded (total limit). Manage it using "
         "https://openrouter.ai/workspaces/default/keys/"
-        "7606bd3674c75eaf481043e2ab57bd3448e1bd17a223cc5d86a35e5a531ed3e1 "
+        "example-key-identifier "
         "$0.00 of $0.00 used; does not reset."
     )
     exc = openai.PermissionDeniedError(
@@ -338,21 +285,16 @@ def test_provider_403_error_message_is_client_safe(monkeypatch, tmp_path):
     assert [e["type"] for e in evs] == ["error"]
     message = evs[0]["message"]
     assert "openrouter.ai" not in message
-    assert "7606bd" not in message
+    assert "example-key-identifier" not in message
     assert "Key limit exceeded" not in message
     assert message == (
         "AI request rejected - check the OpenRouter API key and its credit limit."
     )
 
 
-def test_unexpected_error_message_is_generic(monkeypatch, tmp_path):
+def test_unexpected_error_message_is_generic(monkeypatch, make_document):
     """Non-provider exceptions must never leak internal details either."""
-    doc_id = _make_doc(
-        monkeypatch,
-        tmp_path,
-        "000000000004",
-        [{"page": 1, "text": "x", "has_text": True}],
-    )
+    doc_id = make_document(["x"])
     monkeypatch.setattr(
         ai_service,
         "stream_with_fallback",

@@ -1,59 +1,63 @@
 # Fine-tuning the local term helper
 
-The laptop helper has one job. After Gemini finishes an uninterrupted answer, it may copy one explicitly named subject term for a later question such as “Where did we learn that?” Gemini gives the full explanation, and the browser streams that transcript directly into chat. Ordinary laptop code searches the open PDF and verifies up to two passages when a source is requested. Gemini decides whether they support the answer. Neither the original question nor a later lookup waits for the helper. [Hybrid tutor](../plan/HYBRID_TUTOR.md) · [Local evidence plan](../plan/GEMINI_LIVE_LOCAL_EVIDENCE_PLAN.md)
+After Gemini finishes an uninterrupted answer, the [optional helper](../backend/service/term_helper.py) can copy a named concept to help locate a passage for a follow-up like “Where did we learn that?” Gemini explains the lesson. The helper runs in the background and the [passage search](../backend/service/passage_service.py) can proceed without a hint. See the [hybrid tutor](../plan/HYBRID_TUTOR.md) for the complete interaction.
+
+## Held-out results
+
+The final model handled **21 of 26 cases correctly (80.77%)** on simulated English tutor replies. The score measures exact term extraction and abstention. Gemini’s teaching quality and the accuracy of page citations require separate evaluations.
+
+| Saved predictions | Correct terms | Correct abstentions | Total correct | Median request time |
+|---|---:|---:|---:|---:|
+| [Matched base](runs/matched-base-test.jsonl) | 1/14 | 0/12 | 1/26 | 1.22 s |
+| [Round 3, epoch 3](runs/round3-e3-test.jsonl) | 9/14 | 12/12 | 21/26 | 1.15 s |
+
+Both models used Q4_K_M quantization. The tuned model missed three named terms and copied the wrong term twice. Request times include abstentions and apply to the recorded local runs.
+
+The [evaluator](evaluate.py) counts a term only when it exactly matches an accepted label and the model stops cleanly. An empty response earns credit only on an example without a named term. These are the saved scores on the [24 validation examples](data/validation.jsonl) used to compare checkpoints.
+
+| Saved predictions | Correct terms | Correct abstentions | Total correct |
+|---|---:|---:|---:|
+| [Released QAD-Q4_0](runs/base-validation-24.jsonl) | 0/17 | 0/7 | 0/24 |
+| [Matched Q4_K_M base](runs/matched-base-validation.jsonl) | 0/17 | 0/7 | 0/24 |
+| [Round 1](runs/tuned-validation.jsonl) | 7/17 | 7/7 | 14/24 |
+| [Round 2](runs/round2-validation.jsonl) | 15/17 | 3/7 | 18/24 |
+| [Round 3, epoch 2](runs/round3-e2-validation.jsonl) | 10/17 | 7/7 | 17/24 |
+| [Round 3, epoch 3](runs/round3-e3-validation.jsonl) | 12/17 | 6/7 | 18/24 |
+
+The [earlier QAD run](runs/base-validation.jsonl) used only 22 validation cases. The released [QAD weights](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/tree/8ed288026e23958ad9dfa92d53ed773a8eee7125) had SHA-256 `bb741ebb106d543e9de114b843a3d3d73d51c74b5801e69da2abde821a0cb3e1`. Use the matched Q4_K_M export as the baseline when measuring the effect of tuning.
 
 ## Corpus and model input
 
-The corpus retains all 132 original simulated English replies in their original exercise families and splits, with 33 additional teaching examples. The training split includes a four-word term, `addition property of equality`. Validation covers both four-word and five-word terms using different concepts.
+Each notebook embeds a self-contained training kit. The kit combines the original examples with all additions up to that round. Each training run starts from the same pinned base.
 
-| Split | Examples | Families | Named term | No term |
-|---|---:|---:|---:|---:|
-| [Training](data/train.jsonl) | 115 | 24 | 59 | 56 |
-| [Validation](data/validation.jsonl) | 24 | 8 | 17 | 7 |
-| [Test](data/test.jsonl) | 26 | 10 | 14 | 12 |
+| Notebook | Examples added | Cumulative training examples | Epochs |
+|---|---:|---:|---:|
+| [Round 1](notebooks/Notelyzer-Colab.ipynb) | [115 original](data/train.jsonl) | 115 | 2 |
+| [Round 2](notebooks/Notelyzer-Round2.ipynb) | [60 more](data/round2-additions.jsonl) | 175 | 2 |
+| [Round 3](notebooks/Notelyzer-Round3.ipynb) | [94 more](data/round3-additions.jsonl) | 269 | 3 |
 
-Each UTF-8 JSONL row contains `id`, `family`, `transcript` and `terms`. Only the first **320 Unicode code points** of the transcript may enter the user message. If the limit cuts through a word, including between a letter and its combining accent, drop the entire partial word. Copy accepted terms using the exact source spelling. Training and evaluation use the same prompt and excerpt function. Use the same rule for a future demo integration. The validator detects duplicate visible excerpts and checks that a family occurs in just one split. [Corpus and formatter](corpus.py)
+The standalone scripts load `data/train.jsonl` with **115 examples**. Use the Round 3 notebook to reproduce the 269-example training run. All three kits use the same [validation](data/validation.jsonl) and [test](data/test.jsonl) splits. Training, validation and test cover 24, 8 and 10 distinct exercise families respectively. The [corpus validator](corpus.py) checks for overlapping families, repeated IDs and duplicate visible excerpts across splits.
+
+Each UTF-8 JSONL record contains `id`, `family`, `transcript` and `terms`. The training code, evaluator and app share the same prompt and formatting rules. They take up to 320 Unicode code points from the transcript and drop any word cut off at the end.
 
 ```json
 {"id":"states-of-water-3","family":"states-of-water","transcript":"The ice remains water while it changes from solid to liquid. That change is melting.","terms":["melting"]}
 ```
 
-The supervised reply here is exactly `melting`. Each reviewed term must be a contiguous, case-sensitive match of one to five whole words in the visible excerpt. List the primary term first. If another explicitly named term equally identifies what the tutor explains, list it as an acceptable alternative for scoring. The trainer teaches one answer per example. The order-of-operations replies mentioning `sum` or `product` as intermediate results use an empty label because neither reply names the rule.
+The model should copy one to five complete words with the original spelling and case. The trainer teaches the first accepted label, here `melting`. Scoring accepts any reviewed label. When the reply demonstrates a rule without naming it, `terms` is empty and the model learns to stop immediately.
 
-For the reply “Three multiplies both terms. Three times two is six, so you get three x plus six,” the list is `[]`. The explanation demonstrates the distributive property without naming it. An empty list trains an empty assistant response with only the end-of-answer token supervised. A cleanly finished empty response means **no hint**. Interruption, document replacement and a stale turn are handled by the application. It skips or discards that job before a hint can be used. [Trainer](train_lora.py) · [Turn lifecycle](../plan/GEMINI_LIVE_LOCAL_EVIDENCE_PLAN.md#keeping-the-result-attached-to-the-right-question)
+## Reproduce a run
 
-## Check the data and benchmark the released model
+Run the standalone split checks and unit tests from the repository root with the Python standard library.
 
-From the project root, run the corpus checks and regression tests. Both commands use the Python standard library.
-
-```powershell
+```sh
 python -B training/corpus.py
 python -B -m unittest discover -s training -p "test_*.py"
 ```
 
-For the baseline, serve the published LiquidAI LFM2.5-1.2B-Instruct QAD-Q4_0 GGUF on the laptop. Set the model path to the downloaded file and run these commands in separate terminals. Warm the server once with an unrelated synthetic excerpt before timing validation. [Released weights](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/blob/main/LFM2.5-1.2B-Instruct-QAD-Q4_0.gguf)
+The [trainer](train_lora.py) pins [LiquidAI/LFM2.5-1.2B-Instruct](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/tree/b9d816ab510f9a28dca37cb182e9da8b0226e13c). LoRA uses rank 8, alpha 16, dropout 0.05, learning rate 0.0001, four gradient accumulation steps and seed 42. The trainer masks the prompt, supervises the answer through its end marker and rejects sequences longer than 512 tokens.
 
-```powershell
-llama-server.exe -m "C:\models\LFM2.5-1.2B-Instruct-QAD-Q4_0.gguf" --alias study-evidence --host 127.0.0.1 --port 8080 -ngl 0 -t 4 -c 2048 -np 1 --jinja
-```
-
-```powershell
-python training/evaluate.py --split validation --output training/runs/repeat-validation.jsonl
-```
-
-Use the untouched model first. Count correct named terms over examples with a term and correct abstentions over examples with an empty list. The evaluator also counts missed terms, wrong copied terms, verbatim false hints on no-term cases, invalid outputs and incomplete completions. It preserves the raw reply, checks the exact copied wording and requires a clean stop. Extra explanation, invented wording or the wrong case fails the copy check. A truncated reply earns no credit. Report the median total local request time, including abstentions. This measures the background helper. Gemini’s time to first visible text is measured separately in matched Live sessions. [Evaluator](evaluate.py)
-
-**Base result on the revised validation split.** On the i5-1235U laptop with four CPU threads, the released QAD model returned **0/17 correct named terms and 0/7 correct abstentions**. All 24 responses failed the exact-copy check. For the new five-word target `law of conservation of energy`, it returned `THERMODYNAMICS`. The median warmed-up local request took **1.916 seconds**. Use these 24 cases when comparing subsequent validation runs. The test split is reserved for the frozen base and adapter comparison. [Revised validation predictions](runs/base-validation-24.jsonl)
-
-On the original 22 validation cases, the released model scored 0/15 on named terms and 0/7 on abstentions, with a median warmed-up local request of 1.92 seconds. A separate prompt trial with a worked example repeated the example term on all 22 rows, so the kit keeps the original extraction prompt. [Original validation predictions](runs/base-validation.jsonl)
-
-The baseline used llama.cpp build `b12977`, seed 42, greedy decoding, a 32-token cap, and LiquidAI GGUF revision `8ed288026e23958ad9dfa92d53ed773a8eee7125`. The weights’ SHA-256 was `bb741ebb106d543e9de114b843a3d3d73d51c74b5801e69da2abde821a0cb3e1`. [llama.cpp build](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) · [Model revision](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/tree/8ed288026e23958ad9dfa92d53ed773a8eee7125)
-
-## Fit and compare an adapter
-
-Use the validation errors to decide whether to fit a LoRA adapter. Train only on the training split. Choose settings on validation and score the frozen base/adapter pair once on test. The pinned base is `LiquidAI/LFM2.5-1.2B-Instruct` at revision `b9d816ab510f9a28dca37cb182e9da8b0226e13c`. The trainer masks the prompt and supervises only the copied term and its end marker, or just the end marker for an abstention. It checks that those tokens decode to the intended answer and rejects examples over its 512-token training window. The pinned tokenizer reproduced all 165 labels, including 75 abstentions that supervised exactly one end token. The longest full example used 175 tokens, and the longest supervised answer used 8 tokens including its end marker. [Pinned model](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/tree/b9d816ab510f9a28dca37cb182e9da8b0226e13c) · [Trainer](train_lora.py)
-
-On a Linux CUDA training host, use a compatible PyTorch wheel and the pinned packages. Run from the project root. Each training or merge invocation needs a fresh output directory. The one-step run checks the environment before a full run. [Requirements](requirements.txt)
+For the original split on Linux with a compatible CUDA GPU, install the [pinned packages](requirements.txt). Use a fresh output directory for each run.
 
 ```bash
 python3.11 -m venv .venv-study
@@ -61,27 +65,30 @@ source .venv-study/bin/activate
 python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128
 python -m pip install -r training/requirements.txt
 python -m pip check
-python training/corpus.py
-python training/train_lora.py train --max-steps 1 --output-dir runs/smoke
-python training/train_lora.py train --epochs 2 --output-dir runs/terms
-python training/train_lora.py merge --adapter runs/terms/adapter --output-dir runs/merged
+python training/train_lora.py train --max-steps 1 --output-dir training/runs/smoke
+python training/train_lora.py train --epochs 2 --output-dir training/runs/terms
+python training/train_lora.py merge --adapter training/runs/terms/adapter --output-dir training/runs/merged
 ```
 
-The starting recipe uses LoRA rank 8, alpha 16, learning rate 0.0001 and four gradient-accumulation steps. Keep the adapter and run settings. Export the original pinned base and the merged weights with the **same llama.cpp build and quantization** to isolate the effect of tuning. The released QAD model is a separate deployment baseline. [llama.cpp conversion and quantization](https://github.com/ggml-org/llama.cpp/tree/master/tools/quantize)
+The standalone trainer saves the adapter with the lowest validation loss. The Round 3 notebook also exports the epoch 2 and 3 checkpoints individually. The Round 1 notebook shows how to export the base model. The notebooks use [llama.cpp b12977](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) to convert weights to F16 GGUF and quantize them to Q4_K_M.
 
-```bash
-hf download LiquidAI/LFM2.5-1.2B-Instruct --revision b9d816ab510f9a28dca37cb182e9da8b0226e13c --local-dir runs/base
-git clone https://github.com/ggml-org/llama.cpp.git runs/llama.cpp
-git -C runs/llama.cpp rev-parse HEAD > runs/llama-revision.txt
-cmake -S runs/llama.cpp -B runs/llama-build -DCMAKE_BUILD_TYPE=Release
-cmake --build runs/llama-build --config Release --target llama-quantize -j 4
-python3.11 -m venv runs/converter-env
-runs/converter-env/bin/python -m pip install -r runs/llama.cpp/requirements/requirements-convert_hf_to_gguf.txt
-for variant in base merged; do
-  runs/converter-env/bin/python runs/llama.cpp/convert_hf_to_gguf.py "runs/$variant" --outfile "runs/$variant-f16.gguf" --outtype f16
-  runs/llama-build/bin/llama-quantize "runs/$variant-f16.gguf" "runs/$variant-Q4_K_M.gguf" Q4_K_M
-done
-sha256sum runs/*-Q4_K_M.gguf
+### Score an exported model
+
+Serve one model at a time. This PowerShell example assumes the Round 3 export is in `C:\models` and `llama-server.exe` is on the path.
+
+```powershell
+llama-server.exe -m "C:\models\merged-round3-e3-Q4_K_M.gguf" --alias study-evidence --host 127.0.0.1 --port 8080 -ngl 0 -t 4 -c 2048 -np 1 --jinja
 ```
 
-Serve the two matching exports one at a time. Use the same prompt, server build, CPU thread count, seed, greedy decoding and 32-token output cap. Write each run to a distinct predictions file. Compare term recall, abstentions and false hints on the same cases, then test whether accepted terms help a follow-up about an earlier page. The saving from sending a selection or crop once belongs to the browser’s first-question dispatch. The default sends neighboring pages and the full-quality image. [Hybrid cost assumptions](../plan/HYBRID_TUTOR.md#what-sending-the-target-once-saves)
+Warm the server with an unrelated synthetic excerpt before measuring latency. In a second terminal, use a fresh output filename for each run to preserve the saved reports.
+
+```powershell
+python training/evaluate.py --split validation --output training/runs/local-validation.jsonl
+python training/evaluate.py --split test --output training/runs/local-test.jsonl
+```
+
+The evaluator streams from `http://127.0.0.1:8080/v1/chat/completions` by default. Set `--endpoint` to match another local port, such as `http://127.0.0.1:18764/v1/chat/completions` in the later notebooks. Use the same settings for both models, including temperature 0, seed 42 and a 32-token cap. Reserve test scoring for the frozen comparison.
+
+### Use the helper in the app
+
+The [app configuration](../backend/config.py) defaults to Ollama at `http://127.0.0.1:11434` with model `study-evidence:latest`. The helper calls Ollama’s native `/api/chat` endpoint on loopback. To try it with the workspace, load the model into Ollama, set `OLLAMA_MODEL` to its local name and enable both `LOCAL_EVIDENCE_ENABLED=1` and `LOCAL_TERM_HELPER_ENABLED=1` before starting FastAPI. A busy worker, invalid copy or six-second timeout leaves the answer unchanged.

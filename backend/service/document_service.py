@@ -1,8 +1,6 @@
-"""Document upload, type detection, and page extraction (Task 2).
+"""Validate uploads and store original bytes and extracted pages in SQLite.
 
-Magic-byte detection and PDF page text extraction via PyMuPDF. Uploads are
-stored under ``data/uploads/demo/{document_id}/`` with a ``source.<ext>``
-file and a ``pages.json`` sidecar.
+The uploads directory is only used for legacy sources and explicit imports.
 """
 from __future__ import annotations
 
