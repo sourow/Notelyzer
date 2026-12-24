@@ -1,9 +1,9 @@
-import { LiveSession } from "./live-session.js?v=20261225-memory";
-import { viewer } from "./document-viewer.js?v=20261225-memory";
-import { watcher } from "./watcher.js?v=20261225-memory";
-import { chat } from "./tutor-chat.js?v=20261225-memory";
-import { EvidenceSession } from "./evidence-session.js?v=20261225-memory";
-import { memoryClient } from "./memory-client.js?v=20261225-memory";
+import { LiveSession } from "./live-session.js?v=20261225-editorial";
+import { viewer } from "./document-viewer.js?v=20261225-editorial";
+import { watcher } from "./watcher.js?v=20261225-editorial";
+import { chat } from "./tutor-chat.js?v=20261225-editorial";
+import { EvidenceSession } from "./evidence-session.js?v=20261225-editorial";
+import { memoryClient } from "./memory-client.js?v=20261225-editorial";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
 chat.onExchangeComplete = (userText, assistantText, page) => {
@@ -12,17 +12,93 @@ chat.onExchangeComplete = (userText, assistantText, page) => {
 
 const mic = document.getElementById("mic-btn");
 const status = document.getElementById("live-status");
+const statusDot = document.getElementById("status-dot");
+const capabilityChips = document.getElementById("capability-chips");
+const evidencePreview = document.getElementById("evidence-preview");
+const evidencePreviewText = document.getElementById("evidence-preview-text");
+const evidenceExplainBtn = document.getElementById("evidence-explain-btn");
+const evidenceClearBtn = document.getElementById("evidence-clear-btn");
 const connectionPill = document.getElementById("call-connection");
 const connectionLabel = document.getElementById("call-connection-label");
 const fullPage = { x0: 0, y0: 0, x1: 1, y1: 1 };
 let session = null;
 let micRequested = false;
+let micListening = false;
+let connecting = false;
+let dismissedMarkKey = "";
 let selectionTimer;
 let lastSelection = "";
 let pageVersion = 0;
 let evidence = null;
 let revision = 0;
 let observedSelection = "";
+
+function emitError(message) {
+  if (!message) return;
+  if (typeof globalThis.CustomEvent === "function" && globalThis.window?.dispatchEvent) {
+    globalThis.window.dispatchEvent(new globalThis.CustomEvent("notelyzer:error", { detail: message }));
+  }
+}
+
+function setStatusDot(mode) {
+  if (!statusDot?.classList?.toggle) return;
+  statusDot.classList.toggle("connecting", mode === "connecting");
+  statusDot.classList.toggle("connected", mode === "connected");
+  statusDot.classList.toggle("listening", mode === "listening");
+  statusDot.classList.toggle("error", mode === "error");
+}
+
+function renderCapabilities(call) {
+  if (!capabilityChips?.replaceChildren) return;
+  const labels = [];
+  if (call?.documentEvidence) labels.push("Evidence");
+  if (call?.termHelper) labels.push("Term helper");
+  if (call?.memoryEnabled) labels.push("Memory");
+  if (!labels.length) {
+    capabilityChips.replaceChildren();
+    capabilityChips.hidden = true;
+    return;
+  }
+  const nodes = labels.map(text => {
+    const chip = document.createElement("span");
+    chip.className = "capability-chip";
+    chip.textContent = text;
+    return chip;
+  });
+  capabilityChips.replaceChildren(...nodes);
+  capabilityChips.hidden = false;
+}
+
+function markKey(mark) {
+  if (!mark) return "";
+  return [mark.tool, mark.bounds.x0, mark.bounds.y0, mark.bounds.x1, mark.bounds.y1].join(":");
+}
+
+function updateEvidencePreview() {
+  if (!evidencePreview || !evidencePreviewText) return;
+  if (!viewer.pageReady) {
+    evidencePreview.hidden = true;
+    return;
+  }
+  const snapshot = watcher.contextSnapshot?.() || {};
+  const selection = snapshot.selection || "";
+  const rawMark = snapshot.mark || null;
+  const key = markKey(rawMark);
+  if (!rawMark) dismissedMarkKey = "";
+  const mark = rawMark && key !== dismissedMarkKey ? rawMark : null;
+  const parts = [];
+  if (mark) parts.push(`Mark (${mark.tool})`);
+  if (selection) {
+    const short = selection.slice(0, 52);
+    parts.push(`"${short}${selection.length > 52 ? "…" : ""}"`);
+  }
+  if (!parts.length) {
+    evidencePreview.hidden = true;
+    return;
+  }
+  evidencePreviewText.textContent = `Context · p.${viewer.currentPage}: ${parts.join(" · ")}`;
+  evidencePreview.hidden = false;
+}
 
 function invalidateEvidence() {
   revision++;
@@ -34,6 +110,10 @@ function updateConnection() {
   connectionPill?.classList.toggle("is-connected", connected);
   const label = connected ? "Connected" : "Disconnected";
   if (connectionLabel && connectionLabel.textContent !== label) connectionLabel.textContent = label;
+  if (micListening && connected) setStatusDot("listening");
+  else if (session?.connected) setStatusDot("connected");
+  else if (connecting) setStatusDot("connecting");
+  else setStatusDot("idle");
 }
 
 function updateMic() {
@@ -105,11 +185,34 @@ document.addEventListener("selectionchange", () => {
     observedSelection = viewer.getSelection();
     invalidateEvidence();
   }
+  updateEvidencePreview();
   if (session?.connected) selectionTimer = setTimeout(shareSelection, 80);
+});
+
+evidenceExplainBtn?.addEventListener("pointerdown", event => event.preventDefault());
+evidenceExplainBtn?.addEventListener("click", () => {
+  const snapshot = watcher.contextSnapshot?.() || {};
+  const selection = snapshot.selection || "";
+  const mark = snapshot.mark && markKey(snapshot.mark) !== dismissedMarkKey ? snapshot.mark : null;
+  if (mark) void chat.ask("Explain this mark", selection, mark);
+  else if (selection) void chat.ask("Explain this selection", selection);
+});
+
+evidenceClearBtn?.addEventListener("click", () => {
+  const snapshot = watcher.contextSnapshot?.() || {};
+  if (snapshot.selection) {
+    globalThis.window?.getSelection?.()?.removeAllRanges?.();
+  }
+  if (snapshot.mark) dismissedMarkKey = markKey(snapshot.mark);
+  updateEvidencePreview();
 });
 
 watcher.isSharing = () => session?.connected && viewer.pageReady;
 watcher.onInkStarted = invalidateEvidence;
+watcher.onUiMarkChange = () => {
+  dismissedMarkKey = "";
+  updateEvidencePreview();
+};
 watcher.onMarkChanged = mark => {
   if (!session?.connected || !viewer.pageReady) return;
   invalidateEvidence();
@@ -120,14 +223,18 @@ watcher.onMarkChanged = mark => {
 
 viewer.onPageChanged(() => {
   invalidateEvidence();
+  dismissedMarkKey = "";
   pageVersion++;
   lastSelection = "";
   mic.disabled = !viewer.pageReady;
+  updateEvidencePreview();
   sharePage();
 });
 
 function getSession(questionStart = false) {
   if (session) return session;
+  connecting = true;
+  setStatusDot("connecting");
   status.textContent = "Connecting to Gemini…";
   const call = new LiveSession(content => {
     if (session !== call) return;
@@ -140,15 +247,23 @@ function getSession(questionStart = false) {
     evidence = null;
     session = null;
     micRequested = false;
+    micListening = false;
+    connecting = false;
     clearTimeout(selectionTimer);
     lastSelection = "";
     chat.finishAnswer();
+    renderCapabilities(null);
     status.textContent = reason;
     updateMic();
+    if (reason && /could not|failed|denied|timed out|slow|disconnected|rejected|set GEMINI_API_KEY/i.test(reason)) {
+      setStatusDot("error");
+      emitError(reason);
+    }
   }, msg => { if (session === call) evidence?.frame(msg); });
   session = call;
   call.ready = call.ready.then(() => {
     if (session !== call) return;
+    connecting = false;
     if (call.memoryUpdateEveryTurns) memory?.setEveryTurns(call.memoryUpdateEveryTurns);
     if (call.documentEvidence) {
       evidence = new EvidenceSession(call, () => ({
@@ -156,6 +271,7 @@ function getSession(questionStart = false) {
         documentId: viewer.documentId, page: viewer.currentPage, revision, selection: viewer.getSelection(),
       }));
     }
+    renderCapabilities(call);
     if (!questionStart) sharePage();
     updateConnection();
     status.textContent = micRequested ? "Opening microphone…" : "Connected · microphone off";
@@ -179,10 +295,18 @@ mic.addEventListener("click", async () => {
     if (call !== session) return;
     evidence?.prepareVoice();
     await call.enableMic();
-    if (call === session) status.textContent = "Listening · select text or mark the page and ask";
+    if (call === session) {
+      micListening = true;
+      updateConnection();
+      status.textContent = "Listening · select text or mark the page and ask";
+    }
   } catch (error) {
     if (call) call.close(error.message);
-    else status.textContent = error.message;
+    else {
+      setStatusDot("error");
+      status.textContent = error.message;
+      emitError(error.message);
+    }
   }
 });
 
@@ -226,6 +350,8 @@ export function closeDocumentSession() {
   pageVersion++;
   session?.close();
   mic.disabled = true;
+  renderCapabilities(null);
+  updateEvidencePreview();
   updateConnection();
 }
 window.addEventListener("pagehide", () => session?.close());

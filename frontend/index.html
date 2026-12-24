@@ -6,74 +6,212 @@
   <title>Notelyzer — Study Workspace</title>
   <!-- Vendored PDF.js 4.10.38 (legacy build) — styles the selectable text layer. -->
   <link rel="stylesheet" href="vendor/pdfjs/pdf_viewer.css" />
-  <!-- KaTeX via CDN (chat math rendering, finalized in tutor-chat.js). -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <link rel="stylesheet" href="assets/css/style.css?v=20261225-memory" />
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <script type="module" src="assets/js/auth-bootstrap.js?v=20261225-memory"></script>
+  <!-- Vendored KaTeX 0.16.11 for offline-capable math rendering. -->
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="assets/css/style.css?v=20261225-editorial" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script type="module" src="assets/js/auth-bootstrap.js?v=20261225-editorial"></script>
 </head>
-<body>
-  <header class="toolbar">
-    <div class="brand">Notelyzer</div>
-    <input type="file" id="document-file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden />
-    <button id="upload-document-btn" class="btn primary" type="button" disabled>Upload document</button>
-    <span id="doc-title" class="doc-title">No document</span>
-    <div class="page-nav">
-      <button id="prev-page" class="btn" type="button" disabled>&lt;</button>
-      <span id="page-label" class="page-label">&ndash; / &ndash;</span>
-      <button id="next-page" class="btn" type="button" disabled>&gt;</button>
+<body class="app-body">
+  <header class="app-topbar toolbar">
+    <div class="topbar-group topbar-primary">
+      <div class="brand" aria-label="Notelyzer">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <span>Notelyzer</span>
+      </div>
+      <span id="doc-badge" class="badge">Ready</span>
+      <span id="doc-title" class="doc-title">No document</span>
     </div>
-    <div id="tool-nav" class="tool-nav" hidden>
-      <button id="tool-select" class="btn tool-btn active" type="button" title="Select text">⬚</button>
-      <button id="tool-pen" class="btn tool-btn" type="button" title="Pen">&#9998;</button>
-      <button id="tool-highlighter" class="btn tool-btn" type="button" title="Highlighter">&#128396;</button>
-      <button id="ink-undo" class="btn tool-btn" type="button" title="Undo last stroke">&#8617;</button>
-      <button id="ink-clear" class="btn tool-btn" type="button" title="Close document" aria-label="Close document">&#10005;</button>
-    </div>
-    <div class="account-nav">
-      <span id="account-email" class="account-email"></span>
-      <button id="logout-btn" class="btn" type="button" hidden>Logout</button>
-      <span id="auth-error" class="auth-error" role="alert" hidden></span>
+
+    <div class="topbar-group topbar-actions">
+      <input type="file" id="document-file-input" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" hidden />
+      <button id="upload-document-btn" class="btn btn-sm primary" type="button" disabled>
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+          <path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>Upload document</span>
+      </button>
+      <button id="delete-document-btn" class="btn btn-sm btn-ghost-danger" type="button" disabled title="Permanently delete document from your account">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+          <path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>Delete</span>
+      </button>
+
+      <div class="account-nav">
+        <div class="account-chip">
+          <span class="account-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" focusable="false">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span id="account-email" class="account-email"></span>
+        </div>
+        <button id="logout-btn" class="btn btn-sm" type="button" hidden>Logout</button>
+        <span id="auth-error" class="auth-error" role="alert" hidden></span>
+      </div>
     </div>
   </header>
 
+  <div id="upload-banner" class="status-banner info" role="status" aria-live="polite" hidden>
+    <span id="upload-status-text">Uploading document…</span>
+    <div class="progress-track" aria-hidden="true"><div class="progress-fill is-indeterminate"></div></div>
+  </div>
+
+  <div id="error-banner" class="status-banner error" role="alert" hidden>
+    <span id="error-banner-text"></span>
+    <button id="error-banner-dismiss" class="btn btn-sm" type="button">Dismiss</button>
+  </div>
+
   <main class="workspace-layout">
-    <section id="workspace" class="workspace" aria-label="Document workspace">
-      <p id="workspace-hint" class="workspace-hint">Upload a PDF or image to start reading.</p>
-      <div id="page-viewport" class="page-viewport" hidden>
-      <div id="page-container" class="page-container" hidden>
-        <canvas id="doc-canvas" class="doc-layer"></canvas>
-        <div id="text-layer" class="textLayer"></div>
-        <!-- Select mode passes clicks through the ink canvas to the text layer. -->
-        <canvas id="ink-canvas" class="ink-layer"></canvas>
+    <section class="reader-pane" aria-label="Document reader">
+      <div class="reader-toolbar">
+        <div class="tool-group page-nav" aria-label="Page navigation">
+          <button id="prev-page" class="btn btn-sm" type="button" disabled aria-label="Previous page">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+              <path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="btn-label">Prev</span>
+          </button>
+          <span id="page-label" class="page-label">&ndash; / &ndash;</span>
+          <button id="next-page" class="btn btn-sm" type="button" disabled aria-label="Next page">
+            <span class="btn-label">Next</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+              <path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="tool-nav" class="tool-group tool-nav" aria-label="Annotation tools" hidden>
+          <button id="tool-select" class="btn btn-sm tool-btn active" type="button" title="Select text" aria-label="Select text" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+              <path d="M5 3l14 9-6 1.5L10.5 20 5 3Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" />
+            </svg>
+            <span class="btn-label">Select</span>
+          </button>
+          <button id="tool-pen" class="btn btn-sm tool-btn" type="button" title="Pen" aria-label="Pen" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+              <path d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="btn-label">Pen</span>
+          </button>
+          <button id="tool-highlighter" class="btn btn-sm tool-btn" type="button" title="Highlighter" aria-label="Highlighter" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+              <path d="m9 11-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="btn-label">Highlight</span>
+          </button>
+          <button id="ink-undo" class="btn btn-sm tool-btn" type="button" title="Undo last stroke" aria-label="Undo last stroke">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+              <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 1 1 0 11H11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="btn-label">Undo</span>
+          </button>
+          <button id="ink-clear" class="btn btn-sm tool-btn" type="button" title="Close document (keeps file saved)" aria-label="Close document">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+              <path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="btn-label">Close</span>
+          </button>
+        </div>
+
+        <div class="tool-group zoom-controls" aria-label="Zoom controls">
+          <button id="zoom-out" class="btn btn-sm" type="button" disabled aria-label="Zoom out" title="Zoom out">&minus;</button>
+          <button id="zoom-readout" class="zoom-readout" type="button" disabled title="Reset zoom to 100%" aria-label="Reset zoom">100%</button>
+          <button id="zoom-in" class="btn btn-sm" type="button" disabled aria-label="Zoom in" title="Zoom in">+</button>
+        </div>
       </div>
+
+      <div id="workspace" class="workspace" aria-label="Document workspace">
+        <div id="workspace-hint" class="reader-empty">
+          <span class="badge badge-accent">Personal Study Workspace</span>
+          <h2>Open a study document</h2>
+          <p>
+            Upload a private PDF, JPEG, PNG, or WebP up to 50&nbsp;MB. Select text or draw a mark,
+            then ask the tutor by typing or starting a live voice call.
+          </p>
+          <div class="reader-empty-actions">
+            <button id="empty-upload-btn" class="btn primary" type="button">Upload document</button>
+          </div>
+          <p class="reader-empty-note">Your latest upload is stored in your account and reopens automatically.</p>
+        </div>
+
+        <div id="page-viewport" class="page-viewport" hidden>
+          <div id="page-container" class="page-container" hidden>
+            <canvas id="doc-canvas" class="doc-layer"></canvas>
+            <div id="text-layer" class="textLayer"></div>
+            <!-- Select mode passes clicks through the ink canvas to the text layer. -->
+            <canvas id="ink-canvas" class="ink-layer"></canvas>
+          </div>
+        </div>
       </div>
     </section>
 
     <aside id="tutor-panel" class="tutor-panel" aria-label="AI Tutor">
       <div class="tutor-header">
         <div class="tutor-heading">
-          <span>AI Tutor</span>
-          <span id="call-connection" class="connection-pill" role="status" aria-live="polite" aria-atomic="true">
-            <span class="connection-dot" aria-hidden="true"></span>
-            <span id="call-connection-label">Disconnected</span>
-          </span>
-        <button id="tutor-collapse" class="btn tutor-collapse" type="button"
-          aria-expanded="true" aria-controls="chat-messages" aria-label="Hide conversation" title="Hide conversation">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-            <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
+          <div class="tutor-title-group">
+            <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+            <span class="tutor-title">AI Tutor</span>
+            <span id="call-connection" class="connection-pill" role="status" aria-live="polite" aria-atomic="true">
+              <span class="connection-dot" aria-hidden="true"></span>
+              <span id="call-connection-label">Disconnected</span>
+            </span>
+          </div>
+          <div class="tutor-header-actions">
+            <button id="memory-toggle-btn" class="btn btn-sm" type="button" aria-expanded="false" aria-controls="memory-drawer" hidden>
+              Memory
+            </button>
+            <button id="tutor-collapse" class="btn btn-sm tutor-collapse" type="button"
+              aria-expanded="true" aria-controls="chat-messages" aria-label="Hide conversation" title="Hide conversation">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+                <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <span id="tutor-context" class="tutor-context"></span>
+        <div class="tutor-subbar">
+          <span id="tutor-context" class="tutor-context"></span>
+          <div id="capability-chips" class="capability-chips" hidden></div>
+        </div>
       </div>
+
+      <section id="memory-drawer" class="memory-drawer" aria-label="Study memory" hidden>
+        <div class="memory-drawer-header">
+          <strong>Study memory</strong>
+          <span id="memory-meta" class="memory-meta"></span>
+        </div>
+        <div id="memory-body" class="memory-body">
+          <p class="memory-empty">No rolling summary saved yet for this document.</p>
+        </div>
+        <div class="memory-actions">
+          <button id="memory-flush-btn" class="btn btn-sm" type="button" disabled>Update now</button>
+          <button id="memory-clear-btn" class="btn btn-sm btn-ghost-danger" type="button" disabled>Clear memory</button>
+        </div>
+      </section>
+
       <div id="chat-messages" class="chat-messages"></div>
-      <div id="live-status" class="tutor-context" role="status"></div>
-      <form id="chat-form" class="chat-form">
-        <button id="mic-btn" class="btn mic-btn" type="button" aria-pressed="false" disabled>Start call</button>
-        <input id="chat-input" type="text" placeholder="Ask about this page&hellip;" autocomplete="off" />
-        <button id="chat-send" class="btn primary" type="submit">Send</button>
+
+      <div id="live-status" class="live-status" role="status" aria-live="polite"></div>
+
+      <div id="evidence-preview" class="evidence-preview" hidden>
+        <span id="evidence-preview-text" class="evidence-preview-text"></span>
+        <div class="evidence-preview-actions">
+          <button id="evidence-explain-btn" class="btn btn-sm" type="button">Explain</button>
+          <button id="evidence-clear-btn" class="btn btn-sm btn-ghost" type="button" aria-label="Clear selection">Clear</button>
+        </div>
+      </div>
+
+      <form id="chat-form" class="composer chat-form">
+        <label for="chat-input" class="sr-only">Ask about this page, selection, or mark</label>
+        <textarea id="chat-input" rows="2" placeholder="Ask about this page, selection, or mark&hellip;" autocomplete="off"></textarea>
+        <div class="composer-actions">
+          <div class="composer-left">
+            <button id="mic-btn" class="btn btn-sm mic-btn" type="button" aria-pressed="false" disabled>Start call</button>
+            <span class="composer-hint">Enter to send &middot; Shift+Enter newline</span>
+          </div>
+          <button id="chat-send" class="btn btn-sm primary" type="submit">Send</button>
+        </div>
       </form>
     </aside>
   </main>
@@ -85,5 +223,20 @@
   <button id="ink-pill" class="selection-pill" type="button" hidden>
     Explain mark
   </button>
+
+  <!-- Delete document confirmation modal (DELETE /api/documents/{id}) -->
+  <div id="delete-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" hidden>
+    <div class="modal-dialog">
+      <h2 id="delete-modal-title">Delete this document?</h2>
+      <p class="modal-lead">
+        This permanently removes <strong id="delete-doc-name"></strong>, its saved chat history,
+        and any study memory from your account. To keep it saved for later, use <strong>Close</strong> instead.
+      </p>
+      <div class="modal-footer">
+        <button id="delete-cancel-btn" class="btn btn-sm" type="button">Cancel</button>
+        <button id="delete-confirm-btn" class="btn btn-sm btn-danger" type="button">Delete permanently</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

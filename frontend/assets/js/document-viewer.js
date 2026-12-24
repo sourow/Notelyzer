@@ -19,6 +19,9 @@ const hint = document.getElementById("workspace-hint");
 const pageLabel = document.getElementById("page-label");
 const prevBtn = document.getElementById("prev-page");
 const nextBtn = document.getElementById("next-page");
+const zoomOutBtn = document.getElementById("zoom-out");
+const zoomInBtn = document.getElementById("zoom-in");
+const zoomReadout = document.getElementById("zoom-readout");
 
 /* Touch browsers do not consistently start native selection on PDF.js spans.
  * Select by dragging on text; blank page space keeps normal touch scrolling. */
@@ -148,36 +151,64 @@ function scheduleQualityRender() {
   }, 150);
 }
 
+function updateZoomControls() {
+  if (zoomReadout) {
+    zoomReadout.textContent = `${Math.round(zoom * 100)}%`;
+    zoomReadout.disabled = !pageReady;
+  }
+  if (zoomOutBtn) zoomOutBtn.disabled = !pageReady || zoom <= 0.5;
+  if (zoomInBtn) zoomInBtn.disabled = !pageReady || zoom >= 4;
+}
+
 function syncZoomSize() {
   container.style.width = canvas.style.width;
   container.style.height = canvas.style.height;
   pageViewport.style.width = (parseFloat(canvas.style.width) || canvas.width) * zoom + "px";
   pageViewport.style.height = (parseFloat(canvas.style.height) || canvas.height) * zoom + "px";
   container.style.transform = "scale(" + zoom + ")";
+  updateZoomControls();
 }
 
 function setZoom(value, clientX, clientY) {
   if (!pageReady || !Number.isFinite(value)) return;
   const next = Math.min(4, Math.max(0.5, value));
   if (next === zoom) return;
+  const rect = workspace.getBoundingClientRect ? workspace.getBoundingClientRect() : null;
+  const anchorX = Number.isFinite(clientX)
+    ? clientX
+    : (rect ? rect.left + rect.width / 2 : 0);
+  const anchorY = Number.isFinite(clientY)
+    ? clientY
+    : (rect ? rect.top + rect.height / 2 : 0);
   const before = container.getBoundingClientRect();
-  const x = (clientX - before.left) / zoom;
-  const y = (clientY - before.top) / zoom;
+  const x = (anchorX - before.left) / zoom;
+  const y = (anchorY - before.top) / zoom;
   endTouchSelection();
   zoom = next;
   syncZoomSize();
   const after = container.getBoundingClientRect();
-  workspace.scrollLeft += after.left + x * zoom - clientX;
-  workspace.scrollTop += after.top + y * zoom - clientY;
+  workspace.scrollLeft += after.left + x * zoom - anchorX;
+  workspace.scrollTop += after.top + y * zoom - anchorY;
   for (const cb of zoomListeners) cb(zoom);
   scheduleQualityRender();
+}
+
+function stepZoom(delta) {
+  if (!pageReady) return;
+  const snapped = Math.round((zoom + delta) * 4) / 4;
+  setZoom(snapped);
 }
 
 function resetZoom() {
   pinch = null;
   safariGestureZoom = null;
+  const changed = zoom !== 1;
   zoom = 1;
   syncZoomSize();
+  if (changed) {
+    for (const cb of zoomListeners) cb(zoom);
+    scheduleQualityRender();
+  }
 }
 
 workspace.addEventListener("wheel", event => {
@@ -322,6 +353,7 @@ function updateNav() {
   pageLabel.textContent = pageCount > 0 ? `${page} / ${pageCount}` : "– / –";
   prevBtn.disabled = page <= 1;
   nextBtn.disabled = page >= pageCount;
+  updateZoomControls();
   if (typeof onPageChange === "function") onPageChange(page);
   for (const cb of pageListeners) cb(page);
 }
@@ -413,6 +445,9 @@ async function setPage(n) {
 
 prevBtn.addEventListener("click", () => setPage(page - 1));
 nextBtn.addEventListener("click", () => setPage(page + 1));
+zoomOutBtn?.addEventListener("click", () => stepZoom(-0.25));
+zoomInBtn?.addEventListener("click", () => stepZoom(0.25));
+zoomReadout?.addEventListener("click", () => resetZoom());
 
 /** Selected text from the PDF.js text layer.
  *  Image pages have no text layer, so this is always "" there. Selections
@@ -441,6 +476,9 @@ export const viewer = {
   setPage,
   nextPage: () => setPage(page + 1),
   prevPage: () => setPage(page - 1),
+  zoomIn: () => stepZoom(0.25),
+  zoomOut: () => stepZoom(-0.25),
+  resetZoom,
   getSelection: getSelectedText,
   /** Register a callback(page) fired whenever the current page changes. */
   set onPageChange(cb) {

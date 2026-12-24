@@ -1,4 +1,4 @@
-import { getCurrentUser, login, register } from "./auth.js?v=20261225-memory";
+import { getCurrentUser, login, register } from "./auth.js?v=20261225-editorial";
 
 const authError = document.getElementById("auth-error");
 

@@ -1,4 +1,5 @@
-import { viewer } from "./document-viewer.js?v=20261225-memory";
+import { viewer } from "./document-viewer.js?v=20261225-editorial";
+import { renderMathIntoElement } from "./math.js?v=20261225-editorial";
 
 const messages = document.getElementById("chat-messages");
 const input = document.getElementById("chat-input");
@@ -122,9 +123,16 @@ function receive(content, onComplete) {
     const passages = onComplete(transcript);
     if (body && passages?.length) {
       for (const { page, quote } of citedPassages(transcript, passages)) {
-        const label = document.createElement("span");
-        label.className = "chip";
+        const label = document.createElement("button");
+        label.type = "button";
+        label.className = "citation-btn";
         label.textContent = "Source · PDF page " + page;
+        label.title = "Jump to PDF page " + page;
+        label.addEventListener?.("click", () => {
+          if (viewer.docType === "pdf" && viewer.currentPage !== page) {
+            void viewer.setPage(page);
+          }
+        });
         const excerpt = document.createElement("blockquote");
         excerpt.textContent = quote;
         body.parentElement.append(label, excerpt);
@@ -138,10 +146,16 @@ function receive(content, onComplete) {
 }
 
 function finishAnswer() {
-  if (answer) window.renderMathInElement?.(answer, {
-    delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }],
-    throwOnError: false,
-  });
+  if (answer) {
+    if (typeof renderMathIntoElement === "function") {
+      renderMathIntoElement(answer, answer.textContent);
+    } else {
+      globalThis.window?.renderMathInElement?.(answer, {
+        delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }],
+        throwOnError: false,
+      });
+    }
+  }
   answer = null;
 }
 
@@ -152,15 +166,23 @@ function setDocument() {
   pill.hidden = true;
   const hint = document.createElement("p");
   hint.className = "chat-empty";
-  hint.textContent = "Ask a question about the current page.";
+  hint.textContent = "Select text or draw a mark on the page, then ask a question or start a live call.";
   messages.replaceChildren(hint);
 }
 
-document.getElementById("chat-form").addEventListener("submit", async event => {
+const chatForm = document.getElementById("chat-form");
+chatForm?.addEventListener("submit", async event => {
   event.preventDefault();
   const question = input.value;
   input.value = "";
   if (!await ask(question, viewer.getSelection()) && !input.value) input.value = question;
+});
+
+input?.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    chatForm?.requestSubmit?.();
+  }
 });
 
 // Keep the PDF selection when a finger or stylus taps the action.

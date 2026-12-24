@@ -1,4 +1,4 @@
-/** Same-origin document upload and restoration. */
+/** Same-origin document upload, restoration, and deletion. */
 
 async function parseError(response) {
   try {
@@ -27,4 +27,13 @@ export async function getCurrentDocument() {
   if (response.status === 204) return null;
   if (!response.ok) throw new Error(await parseError(response));
   return response.json();
+}
+
+/** Permanently remove an owned document (and its history/memory) from SQLite. */
+export async function deleteDocument(documentId) {
+  const response = await fetch(
+    `/api/documents/${encodeURIComponent(documentId)}`,
+    { method: "DELETE", credentials: "same-origin" },
+  );
+  if (!response.ok) throw new Error(await parseError(response));
 }

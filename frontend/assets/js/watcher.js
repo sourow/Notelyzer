@@ -2,8 +2,8 @@
  *  Live context includes the composite crop and any intersecting PDF text.
  *  Scanned pages supply the crop alone. */
 
-import { viewer } from "./document-viewer.js?v=20261225-memory";
-import { chat } from "./tutor-chat.js?v=20261225-memory";
+import { viewer } from "./document-viewer.js?v=20261225-editorial";
+import { chat } from "./tutor-chat.js?v=20261225-editorial";
 
 const inkCanvas = document.getElementById("ink-canvas");
 const inkCtx = inkCanvas.getContext("2d");
@@ -42,6 +42,9 @@ function setTool(next) {
   toolSelect.classList.toggle("active", tool === "select");
   toolPen.classList.toggle("active", tool === "pen");
   toolHighlighter.classList.toggle("active", tool === "highlighter");
+  toolSelect.setAttribute?.("aria-pressed", String(tool === "select"));
+  toolPen.setAttribute?.("aria-pressed", String(tool === "pen"));
+  toolHighlighter.setAttribute?.("aria-pressed", String(tool === "highlighter"));
   cancelDebounce();
   hidePill();
 }
@@ -120,6 +123,7 @@ function endStroke(e) {
     const cluster = latestEligibleCluster();
     if (cluster) watcher.onMarkChanged?.(describeCluster(cluster));
   }
+  if (completed) watcher.onUiMarkChange?.(contextSnapshot().mark);
   scheduleDebounce();
 }
 
@@ -391,6 +395,7 @@ undoBtn.addEventListener("click", () => {
   redrawAll();
   hidePill();
   watcher.onMarkChanged?.(contextSnapshot().mark);
+  watcher.onUiMarkChange?.(contextSnapshot().mark);
 });
 
 toolSelect.addEventListener("click", () => setTool("select"));
@@ -416,4 +421,5 @@ export const watcher = {
   imageForBounds,
   isSharing: null,
   onMarkChanged: null,
+  onUiMarkChange: null,
 };

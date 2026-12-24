@@ -3,38 +3,65 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Notelyzer — Login</title>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261225-memory" />
-  <script type="module" src="assets/js/login.js?v=20261225-memory"></script>
+  <title>Notelyzer — Sign in</title>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261225-editorial" />
+  <script type="module" src="assets/js/login.js?v=20261225-editorial"></script>
 </head>
 <body class="auth-page">
-  <main class="auth-card">
-    <div class="brand">Notelyzer</div>
-    <h1>Welcome back</h1>
-    <p class="auth-intro">Log in or create an account to open your study workspace.</p>
-    <p id="auth-error" class="auth-form-error" role="alert"></p>
-    <div class="auth-forms">
-      <section aria-labelledby="login-heading">
-        <h2 id="login-heading">Log in</h2>
-        <form id="login-form">
-          <label for="login-email">Email</label>
-          <input id="login-email" name="email" type="email" autocomplete="email" required />
-          <label for="login-password">Password</label>
-          <input id="login-password" name="password" type="password" autocomplete="current-password" required />
-          <button class="btn primary" type="submit">Log in</button>
-        </form>
-      </section>
-      <section aria-labelledby="register-heading">
-        <h2 id="register-heading">Create account</h2>
-        <form id="register-form">
-          <label for="register-email">Email</label>
-          <input id="register-email" name="email" type="email" autocomplete="email" required />
-          <label for="register-password">Password <span class="auth-password-hint">(8+ characters)</span></label>
-          <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" required />
-          <button class="btn" type="submit">Create account</button>
-        </form>
-      </section>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="brand" aria-label="Notelyzer">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <span>Notelyzer</span>
+      </div>
+      <span class="badge badge-accent">Personal Study Workspace</span>
     </div>
+  </header>
+
+  <main class="auth-shell">
+    <section class="auth-intro-panel">
+      <span class="badge badge-accent">Read &middot; Mark &middot; Ask</span>
+      <h1>Study right on the page.</h1>
+      <p class="auth-lead">
+        Upload a PDF or photo of your notes, circle a confusing step, and talk or type with your
+        Gemini Live tutor using the exact passage and mark in view.
+      </p>
+      <ul class="auth-highlights">
+        <li>Your latest upload stays saved in your account and reopens automatically.</li>
+        <li>Pen and highlighter marks stay quiet until you ask about them.</li>
+        <li>Delete any stored file, history, or rolling study memory at any time.</li>
+      </ul>
+    </section>
+
+    <section class="auth-card" aria-label="Account access">
+      <h2>Welcome back</h2>
+      <p class="auth-intro">Log in or create a local account to open your workspace.</p>
+      <p id="auth-error" class="auth-form-error" role="alert"></p>
+
+      <div class="auth-forms">
+        <section aria-labelledby="login-heading">
+          <h3 id="login-heading">Log in</h3>
+          <form id="login-form">
+            <label for="login-email">Email</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+            <button class="btn primary" type="submit">Log in</button>
+          </form>
+        </section>
+
+        <section class="auth-form-divider" aria-labelledby="register-heading">
+          <h3 id="register-heading">Create account</h3>
+          <form id="register-form">
+            <label for="register-email">Email</label>
+            <input id="register-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+            <label for="register-password">Password <span class="auth-password-hint">(8+ characters)</span></label>
+            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" required />
+            <button class="btn" type="submit">Create account</button>
+          </form>
+        </section>
+      </div>
+    </section>
   </main>
 </body>
 </html>
