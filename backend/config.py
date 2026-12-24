@@ -52,6 +52,10 @@ class Settings:
     GEMINI_TTS_VOICE: str = _env("GEMINI_TTS_VOICE", "Kore")
     LOCAL_EVIDENCE_ENABLED: bool = _env("LOCAL_EVIDENCE_ENABLED", "0").lower() in {"1", "true"}
     LOCAL_TERM_HELPER_ENABLED: bool = _env("LOCAL_TERM_HELPER_ENABLED", "0").lower() in {"1", "true"}
+    LOCAL_MEMORY_ENABLED: bool = _env("LOCAL_MEMORY_ENABLED", "0").lower() in {"1", "true"}
+    MEMORY_UPDATE_EVERY_TURNS: int = int(_env("MEMORY_UPDATE_EVERY_TURNS", "5"))
+    MEMORY_MAX_CHARS: int = int(_env("MEMORY_MAX_CHARS", "800"))
+    MEMORY_TIMEOUT_SECONDS: float = float(_env("MEMORY_TIMEOUT_SECONDS", "15.0"))
     OLLAMA_BASE_URL: str = _env("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
     OLLAMA_MODEL: str = _env("OLLAMA_MODEL", "study-evidence:latest")
     DATABASE_PATH: str = _env("DATABASE_PATH", str(_BACKEND_ROOT / "data" / "notelyzer.db"))

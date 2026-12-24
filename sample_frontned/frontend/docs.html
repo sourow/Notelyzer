@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Documentation — Notelyzer</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">N</span><span>Notelyzer</span></a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="/app">Workspace</a>
+        <a href="/docs" aria-current="page">Docs</a>
+        <a href="/architecture">Architecture</a>
+        <a href="/data">Data &amp; Privacy</a>
+        <a href="/security">Security</a>
+        <a href="/presentation">Presentation</a>
+        <a href="/pitchdeck">Pitch Deck</a>
+        <a href="/prompt">Prompt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container prose">
+    <h1>Product Setup, Limits &amp; Results</h1>
+    <p class="subtitle">Operational guide for running Notelyzer locally and on Render HTTPS hosting.</p>
+
+    <h2>Quick Start</h2>
+    <pre><code>python -m venv .venv
+python -m pip install -r backend/requirements.txt
+python -m uvicorn app:app --app-dir backend --port 8000</code></pre>
+    <p>Render start command:</p>
+    <pre><code>python -m uvicorn app:app --app-dir backend --host 0.0.0.0 --port $PORT</code></pre>
+
+    <h2>Key Endpoints</h2>
+    <table>
+      <thead><tr><th>Route</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /api/health</code></td><td>Returns <code>{"status":"ok"}</code> for readiness checks.</td></tr>
+        <tr><td><code>GET /api/docs</code> &amp; <code>/openapi.json</code></td><td>Interactive FastAPI Swagger UI and schema.</td></tr>
+        <tr><td><code>POST /api/session</code></td><td>Creates or reuses cookie session and returns consent grants.</td></tr>
+        <tr><td><code>POST /api/session/consent</code></td><td>Updates <code>storage</code> or <code>google</code> consent transactionally.</td></tr>
+        <tr><td><code>POST /api/documents/upload</code></td><td>Stores PDF, JPEG, PNG, or WebP chunks in private SQLite.</td></tr>
+        <tr><td><code>GET /api/documents/{id}</code> / <code>/file</code></td><td>Metadata and streamed original bytes with <code>no-store</code>.</td></tr>
+        <tr><td><code>DELETE /api/documents/{id}</code></td><td>Deletes owned private upload and history.</td></tr>
+        <tr><td><code>POST /api/voice/live-token</code></td><td>Mints single-use constrained Gemini Live ephemeral token.</td></tr>
+        <tr><td><code>POST /api/tutor/term-hint</code></td><td>Optional local Ollama term extractor (disabled by default).</td></tr>
+        <tr><td><code>POST /api/documents/{id}/supporting-passage</code></td><td>Optional exact-offset SQLite passage lookup (disabled by default).</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Configured Limits</h2>
+    <table>
+      <thead><tr><th>Limit</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Max upload size</td><td>50 MB (<code>MAX_UPLOAD_MB=50</code>)</td></tr>
+        <tr><td>Max image resolution</td><td>16,000,000 pixels</td></tr>
+        <tr><td>Session &amp; upload idle expiry</td><td>1 hour (swept at startup and every 60 s)</td></tr>
+        <tr><td>SQLite chunk size</td><td>1 MiB (<code>DB_CHUNK_SIZE_BYTES=1048576</code>)</td></tr>
+        <tr><td>Mark crop size / quality</td><td>≤1,600 px, 25 CSS px padding, JPEG 0.85</td></tr>
+        <tr><td>Gemini Live token lifetime</td><td>1 use, 1 min setup, 30 min session expiry</td></tr>
+        <tr><td>Local evidence bounds</td><td>2 MiB sidecar, 200 pages, 4 s timeout</td></tr>
+        <tr><td>Local term helper bounds</td><td>320-char excerpt, 1–5 verbatim words, 1 job, 6 s timeout</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Fine-Tuned Local Model Benchmark (Laptop Pilot)</h2>
+    <p>Optional term extraction uses <code>LiquidAI LFM2.5-1.2B-Instruct</code> fine-tuned with LoRA (3 epochs, rank 8, 269 examples, Q4_K_M, 731 MB) evaluated on 26 previously unseen laptop CPU test examples.</p>
+    <table>
+      <thead><tr><th>Metric</th><th>Base Model</th><th>Fine-Tuned E3</th></tr></thead>
+      <tbody>
+        <tr><td>Overall accuracy</td><td>3.85% (1/26)</td><td>80.77% (21/26)</td></tr>
+        <tr><td>Precision</td><td>3.85%</td><td>81.82%</td></tr>
+        <tr><td>Correct abstentions</td><td>0/12 (0%)</td><td>12/12 (100%)</td></tr>
+        <tr><td>Term recall</td><td>7.14% (1/14)</td><td>64.29% (9/14)</td></tr>
+        <tr><td>Invalid / incomplete outputs</td><td>25 / 0</td><td>0 / 0</td></tr>
+        <tr><td>Median CPU inference</td><td>1.220 s</td><td>1.151 s</td></tr>
+      </tbody>
+    </table>
+    <p><small>Note: Sample size is 26 unseen examples; treat percentages as preliminary benchmark results. Cloud production keeps <code>LOCAL_EVIDENCE_ENABLED=0</code> and <code>LOCAL_TERM_HELPER_ENABLED=0</code>.</small></p>
+  </main>
+
+  <footer class="site-footer">Notelyzer • <a href="/app">Open Workspace</a> • <a href="/prompt">Executed Prompt</a></footer>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Workspace — Notelyzer</title>
+  <link rel="stylesheet" href="/vendor/pdfjs/pdf_viewer.css" />
+  <link rel="stylesheet" href="/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="app-body">
+  <header class="app-topbar">
+    <div class="topbar-group">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <span>Notelyzer</span>
+      </a>
+      <span id="docBadge" class="badge">Ready</span>
+      <span id="docTitle" class="doc-title-pill">No document open</span>
+    </div>
+    <div class="topbar-group">
+      <input id="uploadInput" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" hidden />
+      <button id="sampleBtn" type="button" class="btn btn-sm">Sample</button>
+      <button id="uploadBtn" type="button" class="btn btn-sm btn-primary">Upload</button>
+      <button id="closeDocBtn" type="button" class="btn btn-sm" disabled>Close</button>
+      <button id="privacyBtn" type="button" class="btn btn-sm">Privacy &amp; permissions</button>
+    </div>
+  </header>
+
+  <div id="uploadBanner" class="status-banner info" hidden>
+    <span id="uploadStatusText">Uploading…</span>
+    <div class="progress-track"><div id="uploadProgress" class="progress-fill"></div></div>
+  </div>
+  <div id="errorBanner" class="status-banner error" role="alert" hidden>
+    <span id="errorBannerText"></span>
+    <div id="errorBannerActions" class="topbar-group"></div>
+  </div>
+
+  <main class="workspace-main">
+    <!-- Reader Pane -->
+    <section class="reader-pane" aria-label="Document reader">
+      <div class="reader-toolbar">
+        <div class="tool-group" aria-label="Page navigation">
+          <button id="prevPageBtn" type="button" class="btn btn-sm" disabled>Prev</button>
+          <span id="pageReadout" class="page-readout">— / —</span>
+          <button id="nextPageBtn" type="button" class="btn btn-sm" disabled>Next</button>
+        </div>
+        <div class="tool-group" aria-label="Annotation tools">
+          <button id="toolSelectBtn" type="button" class="btn btn-sm" aria-pressed="true">Select</button>
+          <button id="toolPenBtn" type="button" class="btn btn-sm" aria-pressed="false">Pen</button>
+          <button id="toolHighlightBtn" type="button" class="btn btn-sm" aria-pressed="false">Highlight</button>
+          <button id="undoBtn" type="button" class="btn btn-sm" disabled>Undo</button>
+        </div>
+        <div class="tool-group" aria-label="Zoom controls">
+          <button id="zoomOutBtn" type="button" class="btn btn-sm" aria-label="Zoom out">−</button>
+          <span id="zoomReadout" class="zoom-readout">100%</span>
+          <button id="zoomInBtn" type="button" class="btn btn-sm" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+
+      <div id="readerScroll" class="reader-scroll">
+        <div id="readerEmpty" class="reader-empty">
+          <h2>Open a study document</h2>
+          <p>Explore the bundled plant-growth lesson or upload a private PDF, JPEG, PNG, or WebP up to 50 MB.</p>
+          <div class="hero-actions" style="justify-content:center;">
+            <button id="emptySampleBtn" type="button" class="btn btn-primary">Open sample document</button>
+            <button id="emptyUploadBtn" type="button" class="btn">Upload document</button>
+          </div>
+        </div>
+
+        <div id="pageStage" class="page-stage" data-tool="select" hidden>
+          <canvas id="rasterCanvas" class="page-raster"></canvas>
+          <div id="textLayer" class="page-text-layer textLayer"></div>
+          <div id="sampleLayer" class="sample-overlay-layer"></div>
+          <canvas id="inkCanvas" class="page-ink-layer"></canvas>
+        </div>
+      </div>
+
+      <div id="floatingExplain" class="floating-explain" hidden>
+        <span>Mark captured</span>
+        <button id="floatingExplainBtn" type="button" class="btn btn-sm btn-primary">Explain mark</button>
+        <button id="floatingExplainDismiss" type="button" class="btn btn-sm btn-ghost" style="color:#fff;" aria-label="Dismiss">×</button>
+      </div>
+    </section>
+
+    <!-- Tutor Pane -->
+    <aside class="tutor-pane" aria-label="Study tutor">
+      <div class="tutor-header">
+        <div class="tutor-status">
+          <span id="statusDot" class="status-dot"></span>
+          <span id="statusLabel">Idle</span>
+        </div>
+        <div class="topbar-group">
+          <button id="preparedBtn" type="button" class="btn btn-sm" hidden>Prepared sample</button>
+          <button id="callBtn" type="button" class="btn btn-sm btn-primary" disabled>Start call</button>
+          <button id="toggleTranscriptBtn" type="button" class="btn btn-sm transcript-toggle-mobile" aria-expanded="true">Hide chat</button>
+        </div>
+      </div>
+
+      <div id="sampleStepsBar" class="sample-steps-bar" hidden>
+        <strong>Sample indexed steps:</strong>
+        <div id="stepChips" class="step-chips"></div>
+      </div>
+
+      <div id="transcriptList" class="transcript-list" aria-live="polite"></div>
+
+      <div id="evidencePreview" class="evidence-preview" hidden>
+        <span id="evidencePreviewText"></span>
+        <button id="clearEvidenceBtn" type="button" class="btn btn-sm btn-ghost">Clear</button>
+      </div>
+
+      <div class="composer">
+        <label for="questionInput" class="sr-only">Ask the tutor</label>
+        <textarea id="questionInput" placeholder="Ask about this page, selection, or mark…"></textarea>
+        <div class="composer-actions">
+          <button id="explainBtn" type="button" class="btn btn-sm" disabled>Explain</button>
+          <button id="askBtn" type="button" class="btn btn-sm btn-primary" disabled>Ask tutor</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Privacy & permissions modal -->
+  <div id="consentModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="consentTitle" hidden>
+    <div class="modal-dialog">
+      <h2 id="consentTitle">Privacy &amp; permissions</h2>
+      <p class="modal-lead">Choose what Notelyzer may store or send. Microphone permission is requested separately by your browser.</p>
+
+      <div class="consent-box">
+        <label>
+          <input id="storageConsentCheckbox" type="checkbox" />
+          <span>Allow temporary private storage</span>
+        </label>
+        <small id="storageNoticeText">
+          Stores your uploaded document in private SQLite tied to your session cookie. Expires after 1 hour idle or on close/withdrawal.
+        </small>
+      </div>
+
+      <div class="consent-box">
+        <label>
+          <input id="googleConsentCheckbox" type="checkbox" />
+          <span>Allow sending page evidence to Google Gemini Live</span>
+        </label>
+        <small id="googleNoticeText">
+          Shares the current page image/text, selection or mark crop, your question, and optional microphone audio with Google Gemini Live.
+        </small>
+      </div>
+
+      <div class="modal-footer">
+        <button id="consentSampleBtn" type="button" class="btn" hidden>Use prepared sample</button>
+        <button id="consentCloseBtn" type="button" class="btn">Cancel</button>
+        <button id="consentSaveBtn" type="button" class="btn btn-primary">Save choices</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlapping sample step picker -->
+  <div id="stepPickerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="stepPickerTitle" hidden>
+    <div class="modal-dialog">
+      <h2 id="stepPickerTitle">Select which step to explain</h2>
+      <p class="modal-lead">Your mark overlaps more than one indexed step on this page.</p>
+      <div id="stepPickerList" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
+      <div class="modal-footer">
+        <button id="stepPickerCancelBtn" type="button" class="btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="/vendor/katex/katex.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

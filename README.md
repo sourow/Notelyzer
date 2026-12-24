@@ -2,7 +2,7 @@
 
 Open a PDF or a photo of your notes, circle a confusing step, and ask the tutor to explain it. Notelyzer gives Gemini Live the visible page, nearby text and the exact selection or mark. You can type with the microphone off or speak and follow the transcript.
 
-[How it works](plan/AI_Study_Workspace_Project_Architecture.md) · [Document watcher](plan/DOCUMENT_WATCHER_SPEC.md) · [Local evidence](plan/HYBRID_TUTOR.md) · [Model training and results](training/PLAN.md)
+[How it works](plan/architecture/AI_Study_Workspace_Project_Architecture.md) · [Document watcher](plan/architecture/DOCUMENT_WATCHER_SPEC.md) · [Local evidence](plan/architecture/HYBRID_TUTOR.md) · [Local LLM training and memory](plan/architecture/LOCAL_LLM_TRAINING_AND_MEMORY_GUIDE.md) · [Master prompt](plan/prompt/MASTER_PROMPT.md)
 
 ## Run locally
 
@@ -29,7 +29,7 @@ Copy [backend/.env.example](backend/.env.example) to `backend/.env` if you do no
 
 Select text and click **Explain selection**, circle a step and click **Explain mark**, or type a question. **Start call** requests microphone access on localhost or HTTPS. Both typed and spoken tutoring use Gemini Live. While connected, the browser sends page images, nearby text, selections, marks and questions to Google, plus audio when the microphone is on. Use material you can share. Math rendering loads KaTeX from jsDelivr.
 
-For source questions such as “Where did we learn that?”, set `LOCAL_EVIDENCE_ENABLED=1`. The server searches the open document and can send up to two exact excerpts back to Gemini. Optionally set `LOCAL_TERM_HELPER_ENABLED=1` with an Ollama model running on loopback. [Setup and limitations](plan/HYBRID_TUTOR.md)
+For source questions such as “Where did we learn that?”, set `LOCAL_EVIDENCE_ENABLED=1`. The server searches the open document and can send up to two exact excerpts back to Gemini. Optionally set `LOCAL_TERM_HELPER_ENABLED=1` with an Ollama model running on loopback. [Setup and limitations](plan/architecture/HYBRID_TUTOR.md)
 
 ## Verify the implementation
 
@@ -76,6 +76,6 @@ Graphify found two calls. The [current document route](backend/controller/docume
 
 ### Project history
 
-The [original build prompt](plan/MASTER_PROMPT.md) records the competition brief. Its [contract tests](tests/test_master_prompt.py) check the prompt text. The [current architecture](plan/AI_Study_Workspace_Project_Architecture.md) describes the implemented account and storage behavior.
+The [phased build prompt](plan/prompt/MASTER_PROMPT.md) records the competition brief. Its [contract tests](tests/test_master_prompt.py) check the prompt text. The [current architecture](plan/architecture/AI_Study_Workspace_Project_Architecture.md) describes the implemented account and storage behavior.
 
 Earlier milestones remain available in Git at the [frozen demo](https://github.com/sourow/Notelyzer/tree/5befdb845a9bce49b86ef7d5125b5263a12c989c/demo), [planning and submission records](https://github.com/sourow/Notelyzer/tree/309acd901d4ac13d9e9bf3fef70f3cb73766cd10/plan) and [design notes](https://github.com/sourow/Notelyzer/tree/309acd901d4ac13d9e9bf3fef70f3cb73766cd10/docs/superpowers).

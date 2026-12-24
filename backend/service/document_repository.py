@@ -261,3 +261,79 @@ def usage_summary(*, user_id):
         "total_output_tokens": int(row["output_total"]),
         "estimated_cost_usd": row["cost_total"] if row["priced"] else None,
     }
+
+
+def get_memory(document_id, *, user_id):
+    """Return the rolling study summary for an owned active document."""
+    with db.transaction() as connection:
+        owned = connection.execute(
+            "SELECT filename, page_count FROM documents "
+            "WHERE id=? AND user_id=? AND status='active'",
+            (document_id, user_id),
+        ).fetchone()
+        if owned is None:
+            raise FileNotFoundError
+        row = connection.execute(
+            "SELECT summary, turn_count, updated_at FROM document_memory WHERE document_id=?",
+            (document_id,),
+        ).fetchone()
+    if row is None:
+        return {
+            "summary": None,
+            "turn_count": 0,
+            "updated_at": None,
+            "filename": owned["filename"],
+            "page_count": owned["page_count"],
+        }
+    return {
+        "summary": row["summary"],
+        "turn_count": int(row["turn_count"]),
+        "updated_at": float(row["updated_at"]),
+        "filename": owned["filename"],
+        "page_count": owned["page_count"],
+    }
+
+
+def save_memory(document_id, summary, turn_count_delta, *, user_id):
+    """Upsert the rolling study summary for an owned active document."""
+    now = time.time()
+    with db.transaction() as connection:
+        owned = connection.execute(
+            "SELECT 1 FROM documents WHERE id=? AND user_id=? AND status='active'",
+            (document_id, user_id),
+        ).fetchone()
+        if owned is None:
+            raise FileNotFoundError
+        connection.execute(
+            """INSERT INTO document_memory(document_id, summary, turn_count, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(document_id) DO UPDATE SET
+                summary = excluded.summary,
+                turn_count = document_memory.turn_count + excluded.turn_count,
+                updated_at = excluded.updated_at""",
+            (document_id, summary, int(turn_count_delta), now),
+        )
+        row = connection.execute(
+            "SELECT summary, turn_count, updated_at FROM document_memory WHERE document_id=?",
+            (document_id,),
+        ).fetchone()
+    return {
+        "summary": row["summary"],
+        "turn_count": int(row["turn_count"]),
+        "updated_at": float(row["updated_at"]),
+    }
+
+
+def delete_memory(document_id, *, user_id):
+    """Delete the rolling study summary for an owned active document."""
+    with db.transaction() as connection:
+        owned = connection.execute(
+            "SELECT 1 FROM documents WHERE id=? AND user_id=? AND status='active'",
+            (document_id, user_id),
+        ).fetchone()
+        if owned is None:
+            raise FileNotFoundError
+        connection.execute(
+            "DELETE FROM document_memory WHERE document_id=?",
+            (document_id,),
+        )

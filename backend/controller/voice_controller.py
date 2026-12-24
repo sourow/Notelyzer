@@ -52,6 +52,7 @@ def live_token(request: Request, response: Response, document_evidence: bool = F
         "bidiGenerateContentSetup": {
             "model": model,
             "generationConfig": {"responseModalities": ["AUDIO"]},
+            "inputAudioTranscription": {},
             "outputAudioTranscription": {},
             "contextWindowCompression": {"slidingWindow": {}},
             "systemInstruction": {"parts": [{"text": (
@@ -63,8 +64,9 @@ def live_token(request: Request, response: Response, document_evidence: bool = F
         },
     }
     enable_tool = settings.LOCAL_EVIDENCE_ENABLED and document_evidence
-    if enable_tool:
+    if enable_tool or (document_evidence and settings.LOCAL_MEMORY_ENABLED):
         require_same_origin(request)
+    if enable_tool:
         setup = payload["bidiGenerateContentSetup"]
         setup["tools"] = [{"functionDeclarations": [_PASSAGE_TOOL]}]
         setup["systemInstruction"]["parts"][0]["text"] += (
@@ -89,6 +91,11 @@ def live_token(request: Request, response: Response, document_evidence: bool = F
     result = {"token": token, "model": model}
     if enable_tool:
         result.update(document_evidence=True, term_helper=settings.LOCAL_TERM_HELPER_ENABLED)
+    if document_evidence and settings.LOCAL_MEMORY_ENABLED:
+        result.update(
+            memory_enabled=True,
+            memory_update_every_turns=settings.MEMORY_UPDATE_EVERY_TURNS,
+        )
     return result
 
 

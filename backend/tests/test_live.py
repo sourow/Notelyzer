@@ -18,6 +18,7 @@ def test_single_use_live_token(monkeypatch):
         setup = json["bidiGenerateContentSetup"]
         assert setup["model"] == "models/gemini-3.8-live"
         assert setup["generationConfig"]["responseModalities"] == ["AUDIO"]
+        assert "inputAudioTranscription" in setup
         assert "outputAudioTranscription" in setup
         return httpx.Response(200, request=httpx.Request("POST", url), json={"name": "auth_tokens/demo"})
 
@@ -52,6 +53,7 @@ def test_document_tool_requires_server_and_browser_opt_in(monkeypatch, enabled, 
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "server-only")
     monkeypatch.setattr(settings, "LOCAL_EVIDENCE_ENABLED", enabled)
     monkeypatch.setattr(settings, "LOCAL_TERM_HELPER_ENABLED", helper)
+    monkeypatch.setattr(settings, "LOCAL_MEMORY_ENABLED", False)
     payloads = []
 
     def issue(url, *, headers, json, timeout):
@@ -81,3 +83,26 @@ def test_cross_origin_evidence_request_cannot_mint_token(monkeypatch):
     response = client.post("/api/voice/live-token?document_evidence=1",
                            headers={"Origin": "https://other.example", "Sec-Fetch-Site": "same-site"})
     assert response.status_code == 403
+
+
+def test_live_token_advertises_local_memory_when_enabled(monkeypatch):
+    settings = voice_controller.settings
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "server-only")
+    monkeypatch.setattr(settings, "LOCAL_EVIDENCE_ENABLED", False)
+    monkeypatch.setattr(settings, "LOCAL_MEMORY_ENABLED", True)
+    monkeypatch.setattr(settings, "MEMORY_UPDATE_EVERY_TURNS", 5)
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda url, **kwargs: httpx.Response(
+            200, request=httpx.Request("POST", url), json={"name": "auth_tokens/mem"}
+        ),
+    )
+    response = client.post("/api/voice/live-token?document_evidence=1")
+    assert response.status_code == 200
+    assert response.json() == {
+        "token": "auth_tokens/mem",
+        "model": "models/gemini-3.8-live",
+        "memory_enabled": True,
+        "memory_update_every_turns": 5,
+    }

@@ -1,9 +1,11 @@
-import { viewer } from "./document-viewer.js?v=20261217-upload";
+import { viewer } from "./document-viewer.js?v=20261225-memory";
 
 const messages = document.getElementById("chat-messages");
 const input = document.getElementById("chat-input");
 const pill = document.getElementById("selection-pill");
 let answer = null;
+let userVoice = null;
+let lastUserText = "";
 
 const collapseButton = document.getElementById("tutor-collapse");
 const workspaceLayout = document.querySelector(".workspace-layout");
@@ -45,7 +47,11 @@ async function ask(question, selection = "", mark = null) {
   }
   const label = ["Page " + viewer.currentPage, selection && "Selection", mark?.tool].filter(Boolean).join(" · ");
   const delivered = await chat.sendQuestion(text, selection, mark);
-  if (delivered) addBubble("user", text, label);
+  if (delivered) {
+    lastUserText = text;
+    userVoice = null;
+    addBubble("user", text, label);
+  }
   return delivered;
 }
 
@@ -88,8 +94,18 @@ function citedPassages(text, passages) {
 }
 
 function receive(content, onComplete) {
+  const spoken = content.inputTranscription?.text;
+  if (spoken) {
+    userVoice ??= addBubble("user", "", "Page " + viewer.currentPage + " · Voice");
+    userVoice.append(document.createTextNode(spoken));
+    messages.scrollTop = messages.scrollHeight;
+  }
   const delta = content.outputTranscription?.text;
   if (delta) {
+    if (userVoice) {
+      lastUserText = (userVoice.textContent || "").trim();
+      userVoice = null;
+    }
     answer ??= addBubble("assistant", "", "");
     answer.append(document.createTextNode(delta));
     messages.scrollTop = messages.scrollHeight;
@@ -97,19 +113,28 @@ function receive(content, onComplete) {
   if (!content.interrupted && !content.turnComplete) return;
   const body = answer;
   const transcript = body?.textContent || "";
+  const userText = (lastUserText || userVoice?.textContent || "").trim();
+  userVoice = null;
+  lastUserText = "";
   finishAnswer();
-  if (content.interrupted || !onComplete) return;
-  const passages = onComplete(transcript);
-  if (!body || !passages?.length) return;
-  for (const { page, quote } of citedPassages(transcript, passages)) {
-    const label = document.createElement("span");
-    label.className = "chip";
-    label.textContent = "Source · PDF page " + page;
-    const excerpt = document.createElement("blockquote");
-    excerpt.textContent = quote;
-    body.parentElement.append(label, excerpt);
+  if (content.interrupted) return;
+  if (onComplete) {
+    const passages = onComplete(transcript);
+    if (body && passages?.length) {
+      for (const { page, quote } of citedPassages(transcript, passages)) {
+        const label = document.createElement("span");
+        label.className = "chip";
+        label.textContent = "Source · PDF page " + page;
+        const excerpt = document.createElement("blockquote");
+        excerpt.textContent = quote;
+        body.parentElement.append(label, excerpt);
+      }
+      messages.scrollTop = messages.scrollHeight;
+    }
   }
-  messages.scrollTop = messages.scrollHeight;
+  if (userText && transcript.trim()) {
+    chat.onExchangeComplete?.(userText, transcript.trim(), viewer.currentPage);
+  }
 }
 
 function finishAnswer() {
@@ -122,6 +147,8 @@ function finishAnswer() {
 
 function setDocument() {
   answer = null;
+  userVoice = null;
+  lastUserText = "";
   pill.hidden = true;
   const hint = document.createElement("p");
   hint.className = "chat-empty";
@@ -154,4 +181,4 @@ document.addEventListener("selectionchange", () => {
 });
 
 setDocument();
-export const chat = { ask, receive, setDocument, finishAnswer, sendQuestion: null };
+export const chat = { ask, receive, setDocument, finishAnswer, sendQuestion: null, onExchangeComplete: null };

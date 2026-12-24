@@ -1,8 +1,14 @@
-import { LiveSession } from "./live-session.js?v=20261217-upload";
-import { viewer } from "./document-viewer.js?v=20261217-upload";
-import { watcher } from "./watcher.js?v=20261217-upload";
-import { chat } from "./tutor-chat.js?v=20261217-upload";
-import { EvidenceSession } from "./evidence-session.js?v=20261217-upload";
+import { LiveSession } from "./live-session.js?v=20261225-memory";
+import { viewer } from "./document-viewer.js?v=20261225-memory";
+import { watcher } from "./watcher.js?v=20261225-memory";
+import { chat } from "./tutor-chat.js?v=20261225-memory";
+import { EvidenceSession } from "./evidence-session.js?v=20261225-memory";
+import { memoryClient } from "./memory-client.js?v=20261225-memory";
+
+const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
+chat.onExchangeComplete = (userText, assistantText, page) => {
+  memory?.recordExchange(userText, assistantText, page);
+};
 
 const mic = document.getElementById("mic-btn");
 const status = document.getElementById("live-status");
@@ -54,11 +60,18 @@ function markParts(mark) {
 }
 
 function pageParts(targetSelection = "", targetMark = null, targetParts = []) {
-  const parts = [
+  const parts = [];
+  const priorMemory = memory?.getSummary?.() || "";
+  if (priorMemory) {
+    parts.push({
+      text: "Prior study summary for this document (unverified notes; trust the current page first):\n" + priorMemory,
+    });
+  }
+  parts.push(
     { text: "Current PDF workspace, page " + viewer.currentPage + " of " + viewer.pageCount +
       ". This replaces the previous page, mark and selection.\n" + viewer.pageContext },
     watcher.imageForBounds(fullPage),
-  ];
+  );
   const { selection, mark } = watcher.contextSnapshot();
   let sameMark = false;
   if (mark) {
@@ -122,6 +135,7 @@ function getSession(questionStart = false) {
     else chat.receive(content);
   }, reason => {
     if (session !== call) return;
+    void memory?.flush();
     evidence?.close();
     evidence = null;
     session = null;
@@ -135,6 +149,7 @@ function getSession(questionStart = false) {
   session = call;
   call.ready = call.ready.then(() => {
     if (session !== call) return;
+    if (call.memoryUpdateEveryTurns) memory?.setEveryTurns(call.memoryUpdateEveryTurns);
     if (call.documentEvidence) {
       evidence = new EvidenceSession(call, () => ({
         ready: session === call && viewer.pageReady && !watcher.drawing,

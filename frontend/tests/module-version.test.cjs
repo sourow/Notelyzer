@@ -12,7 +12,7 @@ test("the frontend loads one coherent version of every application module", () =
   const base = new URL("https://notelyzer.test/");
   const entryUrl = new URL(entry, base);
   const version = entryUrl.search;
-  assert.equal(version, "?v=20261217-upload", "stale modules were not cache-busted");
+  assert.equal(version, "?v=20261225-memory", "stale modules were not cache-busted");
   const queue = [entryUrl];
   const seen = new Set();
   const moduleUrls = new Map();
@@ -34,4 +34,5 @@ test("the frontend loads one coherent version of every application module", () =
   }
   assert.ok(moduleUrls.has("/assets/js/document-viewer.js"));
   assert.ok(moduleUrls.has("/assets/js/watcher.js"));
+  assert.ok(moduleUrls.has("/assets/js/memory-client.js"));
 });

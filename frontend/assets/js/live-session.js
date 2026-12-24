@@ -8,6 +8,8 @@ export class LiveSession {
     this.onFrame = onFrame;
     this.documentEvidence = false;
     this.termHelper = false;
+    this.memoryEnabled = false;
+    this.memoryUpdateEveryTurns = 5;
     this.audioSeconds = 0;
     this.abort = new AbortController();
     this.sources = new Set();
@@ -29,6 +31,10 @@ export class LiveSession {
       signal.throwIfAborted();
       this.documentEvidence = Boolean(this.onFrame) && result.document_evidence === true;
       this.termHelper = this.documentEvidence && result.term_helper === true;
+      this.memoryEnabled = result.memory_enabled === true;
+      if (Number.isInteger(result.memory_update_every_turns) && result.memory_update_every_turns >= 1) {
+        this.memoryUpdateEveryTurns = result.memory_update_every_turns;
+      }
       const ws = new WebSocket(endpoint + "?access_token=" + encodeURIComponent(result.token));
       this.socket = ws;
       ws.binaryType = "arraybuffer";

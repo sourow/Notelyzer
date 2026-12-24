@@ -9,8 +9,9 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from config import settings
 from controller.auth_controller import require_user
+from models.memory import MemoryResponse, MemoryUpdateRequest
 from models.passage import PassageRequest, PassageResult
-from service import document_repository, passage_service
+from service import document_repository, memory_service, passage_service
 from service.document_service import (
     DocumentError,
     detect_type,
@@ -111,3 +112,79 @@ async def supporting_passage(document_id: str, req: PassageRequest, request: Req
         raise HTTPException(status_code=422, detail="anchor_page is outside the document") from None
     except (TimeoutError, DocumentError, ValueError, OSError):
         return JSONResponse(status_code=503, content={"status": "unavailable", "passages": []})
+
+
+def _memory_disabled_check(request: Request) -> None:
+    if not settings.LOCAL_MEMORY_ENABLED:
+        raise HTTPException(status_code=404, detail="Local memory is disabled")
+    require_same_origin(request)
+
+
+@router.get("/api/documents/{document_id}/memory", response_model=MemoryResponse)
+def get_memory(
+    document_id: str,
+    request: Request,
+    response: Response,
+    user: dict = Depends(require_user),
+):
+    _memory_disabled_check(request)
+    try:
+        record = document_repository.get_memory(document_id, user_id=user["id"])
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    response.headers["Cache-Control"] = "no-store"
+    return MemoryResponse(
+        summary=record["summary"],
+        turn_count=record["turn_count"],
+        updated_at=record["updated_at"],
+    )
+
+
+@router.post("/api/documents/{document_id}/memory", response_model=MemoryResponse)
+async def update_memory(
+    document_id: str,
+    req: MemoryUpdateRequest,
+    request: Request,
+    response: Response,
+    user: dict = Depends(require_user),
+):
+    _memory_disabled_check(request)
+    try:
+        existing = document_repository.get_memory(document_id, user_id=user["id"])
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+
+    document_label = f"{existing['filename']} ({existing['page_count']} pages)"
+    turns = [turn.model_dump() for turn in req.turns]
+    generated = await memory_service.summarize(
+        document_label, existing["summary"], turns
+    )
+    response.headers["Cache-Control"] = "no-store"
+    if generated is None or generated == "NO_UPDATE":
+        return MemoryResponse(
+            summary=existing["summary"],
+            turn_count=existing["turn_count"],
+            updated_at=existing["updated_at"],
+        )
+
+    try:
+        saved = document_repository.save_memory(
+            document_id, generated, len(turns), user_id=user["id"]
+        )
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    return MemoryResponse(**saved)
+
+
+@router.delete("/api/documents/{document_id}/memory", status_code=204)
+def delete_memory(
+    document_id: str,
+    request: Request,
+    user: dict = Depends(require_user),
+):
+    _memory_disabled_check(request)
+    try:
+        document_repository.delete_memory(document_id, user_id=user["id"])
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})

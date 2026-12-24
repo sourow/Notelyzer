@@ -89,6 +89,13 @@ CREATE TABLE IF NOT EXISTS term_hints (
     created_at REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS document_memory (
+    document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+    summary TEXT NOT NULL,
+    turn_count INTEGER NOT NULL DEFAULT 0,
+    updated_at REAL NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS migration_sources (
     name TEXT PRIMARY KEY,
     completed_at REAL NOT NULL
@@ -125,6 +132,14 @@ def _upgrade_auth_schema(connection):
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_usage_user ON usage_logs(user_id)"
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS document_memory (
+            document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+            summary TEXT NOT NULL,
+            turn_count INTEGER NOT NULL DEFAULT 0,
+            updated_at REAL NOT NULL
+        )"""
     )
 
     if not claim_migration(connection, "schema:document-ownership-v1"):

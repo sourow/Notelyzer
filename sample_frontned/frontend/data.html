@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Data &amp; Privacy — Notelyzer</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">N</span><span>Notelyzer</span></a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="/app">Workspace</a>
+        <a href="/docs">Docs</a>
+        <a href="/architecture">Architecture</a>
+        <a href="/data" aria-current="page">Data &amp; Privacy</a>
+        <a href="/security">Security</a>
+        <a href="/presentation">Presentation</a>
+        <a href="/pitchdeck">Pitch Deck</a>
+        <a href="/prompt">Prompt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container prose">
+    <h1>Data Provenance, Consent, Retention &amp; Deletion</h1>
+    <p class="subtitle">Private student uploads never enter public pages, logs, or shared sample views.</p>
+
+    <h2>Two Separate Consent Grants</h2>
+    <table>
+      <thead><tr><th>Grant</th><th>What It Permits</th><th>What Happens on Withdrawal</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Temporary Storage</strong></td>
+          <td>Storing uploaded PDF/image bytes, extracted page text, and chunk metadata in private SQLite linked to your session cookie.</td>
+          <td>All private uploads for that session are deleted immediately in the same transaction; the private workspace clears. The shared sample remains available.</td>
+        </tr>
+        <tr>
+          <td><strong>Google Gemini Live</strong></td>
+          <td>Minting a single-use Live token and sending the current page image/text, selection or mark crop, question, and optional mic audio.</td>
+          <td>Sends stop immediately, pending setup is cancelled, active socket and mic close across open tabs for that session, and fresh tokens return <code>403</code> until re-consent.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>Browser microphone permission is requested separately by the user agent and is never bundled with Google consent. Denying the microphone still allows typing and Explain actions.</p>
+
+    <h2>Retention &amp; Deletion</h2>
+    <ul>
+      <li><strong>Idle expiry:</strong> Every private upload and session expires after 1 hour of inactivity. Sweeps run at server startup and every 60 seconds.</li>
+      <li><strong>Explicit deletion:</strong> Closing or replacing a private document sends <code>DELETE /api/documents/{id}</code>, removing document rows, pages, chunks, and history.</li>
+      <li><strong>Browser memory only:</strong> Transcripts remain in browser memory for the open document and are wiped on close, expiry, replacement, or switch to the sample.</li>
+      <li><strong>Public evidence exclusion:</strong> The sample document (<code>sample-plant-growth</code>) is bundled read-only and contains zero student data.</li>
+    </ul>
+  </main>
+
+  <footer class="site-footer">Notelyzer • <a href="/security">Security</a> • <a href="/app">Open Workspace</a></footer>
+</body>
+</html>

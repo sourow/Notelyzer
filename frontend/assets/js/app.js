@@ -1,10 +1,13 @@
 /** Coordinate uploads and account restoration with the viewer and tutor. */
 
-import { getCurrentDocument, upload } from "./api.js?v=20261217-upload";
-import { viewer } from "./document-viewer.js?v=20261217-upload";
-import { chat } from "./tutor-chat.js?v=20261217-upload";
-import { watcherDocumentOpened } from "./watcher.js?v=20261217-upload";
-import { closeDocumentSession } from "./voice-controls.js?v=20261217-upload";
+import { getCurrentDocument, upload } from "./api.js?v=20261225-memory";
+import { viewer } from "./document-viewer.js?v=20261225-memory";
+import { chat } from "./tutor-chat.js?v=20261225-memory";
+import { watcherDocumentOpened } from "./watcher.js?v=20261225-memory";
+import { closeDocumentSession } from "./voice-controls.js?v=20261225-memory";
+import { memoryClient } from "./memory-client.js?v=20261225-memory";
+
+const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
 
 const fileInput = document.getElementById("document-file-input");
 const uploadBtn = document.getElementById("upload-document-btn");
@@ -27,6 +30,7 @@ fileInput.addEventListener("change", async () => {
 const closeBtn = document.getElementById("ink-clear") || document.getElementById("document-close");
 closeBtn?.addEventListener("click", () => {
   uploadVersion++; // A pending upload must not reopen the document after closing.
+  memory?.closeDocument();
   closeDocumentSession();
   viewer.closeDocument();
   docTitle.textContent = "No document";
@@ -41,11 +45,14 @@ closeBtn?.addEventListener("click", () => {
 
 async function showDocument(response, version) {
   if (!response || version !== uploadVersion) return;
+  memory?.closeDocument();
   closeDocumentSession();
   docTitle.textContent = response.filename;
   tutorContext.textContent = `Active context: page 1 of ${response.page_count}`;
+  const memoryReady = memory?.openDocument(response.document_id);
   await viewer.openDocument(response);
   if (version !== uploadVersion) return;
+  void memoryReady;
   chat.setDocument(response);
   watcherDocumentOpened();
 }

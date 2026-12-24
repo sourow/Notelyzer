@@ -1,4 +1,4 @@
-import { getCurrentUser, logout } from "./auth.js?v=20261217-upload";
+import { getCurrentUser, logout } from "./auth.js?v=20261225-memory";
 
 const accountEmail = document.getElementById("account-email");
 const logoutButton = document.getElementById("logout-btn");
@@ -22,7 +22,7 @@ try {
         logoutButton.disabled = false;
       }
     });
-    const workspace = await import("./app.js?v=20261217-upload");
+    const workspace = await import("./app.js?v=20261225-memory");
     try {
       await workspace.restoreCurrentDocument();
     } catch (_) {

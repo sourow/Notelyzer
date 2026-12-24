@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pitch Deck — Notelyzer</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">N</span><span>Notelyzer</span></a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="/app">Workspace</a>
+        <a href="/docs">Docs</a>
+        <a href="/architecture">Architecture</a>
+        <a href="/data">Data &amp; Privacy</a>
+        <a href="/security">Security</a>
+        <a href="/presentation">Presentation</a>
+        <a href="/pitchdeck" aria-current="page">Pitch Deck</a>
+        <a href="/prompt">Prompt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="deck-shell">
+    <div class="deck-controls">
+      <div class="topbar-group">
+        <button id="prevSlide" type="button" class="btn btn-sm">Previous</button>
+        <span id="slideCounter" class="badge">Slide 1 / 5</span>
+        <button id="nextSlide" type="button" class="btn btn-sm">Next</button>
+      </div>
+      <a class="btn btn-sm btn-primary" href="/app?doc=sample-plant-growth">Try Demo</a>
+    </div>
+
+    <article class="slide" data-slide="0">
+      <span class="slide-kicker">Notelyzer</span>
+      <h2>Your calm AI study partner that actually sees what you marked.</h2>
+      <p style="color:var(--ink-muted);font-size:1.05rem;">Built for Zero to Launch • Gemini Live + Private SQLite + Optional Local Fine-Tuned Model</p>
+    </article>
+
+    <article class="slide" data-slide="1" hidden>
+      <span class="slide-kicker">The Problem</span>
+      <h2>Study tools force students to copy-paste out of context.</h2>
+      <ul>
+        <li>PDF diagrams, equations, and highlighter marks vanish inside chat boxes.</li>
+        <li>Eager AI assistants interrupt before the learner finishes reading or thinking.</li>
+        <li>Unclear privacy policies make students hesitant to upload coursework.</li>
+      </ul>
+    </article>
+
+    <article class="slide" data-slide="2" hidden>
+      <span class="slide-kicker">The Solution</span>
+      <h2>Silent evidence watching + on-demand Gemini Live tutoring.</h2>
+      <ul>
+        <li>Mark or select directly on PDFs and images with aligned raster, text, and ink layers.</li>
+        <li>Continuous Live calls receive silent crops and page context without unsolicited speech.</li>
+        <li>Ask by typing, clicking <em>Explain</em>, or speaking aloud—answers cite the exact page &amp; step.</li>
+      </ul>
+    </article>
+
+    <article class="slide" data-slide="3" hidden>
+      <span class="slide-kicker">Proof &amp; Safety</span>
+      <h2>Privacy-first engineering with resilient fallbacks.</h2>
+      <ul>
+        <li>Separate consent grants for temporary SQLite storage and Google Gemini Live.</li>
+        <li>Single-use ephemeral tokens, cross-tab withdrawal shutdown, and 1-hour idle auto-expiry.</li>
+        <li>Prepared offline sample works keyless; fine-tuned local model achieves 80.77% accuracy and 100% abstention on 26 unseen test items.</li>
+      </ul>
+    </article>
+
+    <article class="slide" data-slide="4" hidden>
+      <span class="slide-kicker">Next Milestone</span>
+      <h2>Scale the evidence layer across classrooms and subjects.</h2>
+      <ul>
+        <li>Add OCR for handwritten and scanned notes.</li>
+        <li>Expand benchmark datasets for STEM notation and multi-language explanations.</li>
+        <li>Partner with student study groups for pilot feedback on retention and exam prep.</li>
+      </ul>
+    </article>
+  </main>
+
+  <footer class="site-footer">Notelyzer • <a href="/presentation">Full Presentation</a> • <a href="/app">Workspace</a></footer>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll("[data-slide]"));
+    const counter = document.getElementById("slideCounter");
+    const prevBtn = document.getElementById("prevSlide");
+    const nextBtn = document.getElementById("nextSlide");
+    let idx = 0;
+    function show(n) {
+      idx = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => { s.hidden = i !== idx; });
+      counter.textContent = `Slide ${idx + 1} / ${slides.length}`;
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx === slides.length - 1;
+    }
+    prevBtn.addEventListener("click", () => show(idx - 1));
+    nextBtn.addEventListener("click", () => show(idx + 1));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") show(idx + 1);
+      if (e.key === "ArrowLeft") show(idx - 1);
+    });
+    show(0);
+  </script>
+</body>
+</html>

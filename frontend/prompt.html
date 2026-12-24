@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Executed Prompt — Notelyzer</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">N</span><span>Notelyzer</span></a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="/app">Workspace</a>
+        <a href="/docs">Docs</a>
+        <a href="/architecture">Architecture</a>
+        <a href="/data">Data &amp; Privacy</a>
+        <a href="/security">Security</a>
+        <a href="/presentation">Presentation</a>
+        <a href="/pitchdeck">Pitch Deck</a>
+        <a href="/prompt" aria-current="page">Prompt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container prose">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
+      <div>
+        <h1 style="margin-bottom:0.25rem;">Verbatim Executed Prompt</h1>
+        <p class="subtitle" style="margin-bottom:0;">Exact UTF-8 input used to build Notelyzer for Zero to Launch.</p>
+      </div>
+      <div class="topbar-group">
+        <a class="btn btn-primary" href="/prompt.txt" download="MASTER_PROMPT.md">Download plain text</a>
+        <a class="btn" href="/prompt.txt">View raw UTF-8</a>
+      </div>
+    </div>
+
+    <pre id="promptContent" style="margin-top:1.25rem;white-space:pre-wrap;word-break:break-word;">Loading exact prompt…</pre>
+  </main>
+
+  <footer class="site-footer">Notelyzer • <a href="/docs">Docs</a> • <a href="/app">Open Workspace</a></footer>
+
+  <script>
+    fetch("/prompt.txt")
+      .then((r) => {
+        if (!r.ok) throw new Error("Could not load prompt.");
+        return r.text();
+      })
+      .then((txt) => {
+        document.getElementById("promptContent").textContent = txt;
+      })
+      .catch(() => {
+        document.getElementById("promptContent").textContent = "Unable to load prompt.txt.";
+      });
+  </script>
+</body>
+</html>
