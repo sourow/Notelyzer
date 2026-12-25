@@ -1,13 +1,22 @@
-/** Coordinate uploads, deletion, memory, and account restoration with the viewer and tutor. */
+/** Coordinate uploads, study sessions sidebar, deletion, memory, and restoration with the viewer and tutor. */
 
-import { deleteDocument, getCurrentDocument, upload } from "./api.js?v=20261225-editorial";
-import { viewer } from "./document-viewer.js?v=20261225-editorial";
-import { chat } from "./tutor-chat.js?v=20261225-editorial";
-import { watcherDocumentOpened } from "./watcher.js?v=20261225-editorial";
-import { closeDocumentSession } from "./voice-controls.js?v=20261225-editorial";
-import { memoryClient } from "./memory-client.js?v=20261225-editorial";
+import { deleteDocument, getCurrentDocument, getDocument, getDocumentTurns, listDocuments, upload } from "./api.js?v=20261225-sidebar";
+import { viewer } from "./document-viewer.js?v=20261225-sidebar";
+import { chat } from "./tutor-chat.js?v=20261225-sidebar";
+import { watcherDocumentOpened } from "./watcher.js?v=20261225-sidebar";
+import { closeDocumentSession } from "./voice-controls.js?v=20261225-sidebar";
+import { memoryClient } from "./memory-client.js?v=20261225-sidebar";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
+const SIDEBAR_STORAGE_KEY = "notelyzer:sidebar-collapsed";
+const COMPACT_SIDEBAR_BP = 960;
+
+const workspaceLayout = document.querySelector?.(".workspace-layout") || null;
+const sidebarToggleBtn = document.getElementById("sidebar-toggle-btn");
+const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+const newSessionBtn = document.getElementById("new-session-btn");
+const sessionList = document.getElementById("session-list");
+const sessionEmpty = document.getElementById("session-empty");
 
 const fileInput = document.getElementById("document-file-input");
 const uploadBtn = document.getElementById("upload-document-btn");
@@ -37,6 +46,50 @@ const deleteConfirmBtn = document.getElementById("delete-confirm-btn");
 
 let uploadVersion = 0;
 let activeDocument = null;
+let sessions = [];
+let pendingDeleteDoc = null;
+let switchingDocumentId = null;
+
+function isCompactViewport() {
+  return (
+    typeof globalThis.window?.innerWidth === "number" &&
+    globalThis.window.innerWidth <= COMPACT_SIDEBAR_BP
+  );
+}
+
+function readDesktopCollapsed() {
+  try {
+    const saved = globalThis.localStorage?.getItem?.(SIDEBAR_STORAGE_KEY);
+    if (saved === "1") return true;
+    if (saved === "0") return false;
+  } catch (_) {
+    /* localStorage may be unavailable */
+  }
+  if (typeof globalThis.window?.innerWidth === "number") {
+    return globalThis.window.innerWidth < 1180;
+  }
+  return false;
+}
+
+let desktopCollapsed = readDesktopCollapsed();
+let mobileDrawerOpen = false;
+
+function syncSidebarLayout() {
+  if (!workspaceLayout) return;
+  const compact = isCompactViewport();
+  if (!compact) mobileDrawerOpen = false;
+  workspaceLayout.classList?.toggle?.("sidebar-collapsed", !compact && desktopCollapsed);
+  workspaceLayout.classList?.toggle?.("sidebar-drawer-open", compact && mobileDrawerOpen);
+  if (sidebarBackdrop) sidebarBackdrop.hidden = !(compact && mobileDrawerOpen);
+  const expanded = compact ? mobileDrawerOpen : !desktopCollapsed;
+  sidebarToggleBtn?.setAttribute?.("aria-expanded", String(expanded));
+}
+
+function closeMobileDrawer() {
+  if (!mobileDrawerOpen) return;
+  mobileDrawerOpen = false;
+  syncSidebarLayout();
+}
 
 function setUploadLabel(text) {
   const label = uploadBtn?.querySelector?.("span");
@@ -69,9 +122,173 @@ function setDocBadge(doc) {
   docBadge.className = "badge badge-accent";
 }
 
-function clearWorkspaceUi() {
+function formatSessionMeta(item) {
+  const typeLabel = item.doc_type === "pdf" ? "PDF" : "Image";
+  const pages = Number.isInteger(item.page_count) && item.page_count > 0 ? item.page_count : 1;
+  return `${typeLabel} · ${pages}p`;
+}
+
+function createTrashIcon() {
+  const ns = "http://www.w3.org/2000/svg";
+  if (typeof document.createElementNS !== "function") return null;
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute(
+    "d",
+    "M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3",
+  );
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.9");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.append(path);
+  return svg;
+}
+
+function renderSessions() {
+  if (!sessionList) return;
+  if (sessionEmpty) sessionEmpty.hidden = sessions.length > 0;
+  if (!sessions.length) {
+    sessionList.replaceChildren();
+    return;
+  }
+
+  const activeId = activeDocument?.document_id || null;
+  const fragmentNodes = sessions.map(item => {
+    const li = document.createElement("li");
+    const isActive = Boolean(activeId && item.document_id === activeId);
+    const isLoading = Boolean(switchingDocumentId && item.document_id === switchingDocumentId);
+    li.className = "session-item" + (isActive ? " is-active" : "") + (isLoading ? " is-loading" : "");
+
+    const selectBtn = document.createElement("button");
+    selectBtn.type = "button";
+    selectBtn.className = "session-select-btn";
+    if (isActive) selectBtn.setAttribute("aria-current", "page");
+    selectBtn.disabled = isLoading;
+
+    const name = document.createElement("span");
+    name.className = "session-name";
+    name.textContent = item.filename || "Untitled document";
+    name.title = item.filename || "Untitled document";
+
+    const metaRow = document.createElement("span");
+    metaRow.className = "session-meta-row";
+
+    const meta = document.createElement("span");
+    meta.className = "session-meta";
+    meta.textContent = formatSessionMeta(item);
+    metaRow.append(meta);
+
+    if (item.has_memory) {
+      const chip = document.createElement("span");
+      chip.className = "session-memory-chip";
+      chip.textContent =
+        item.memory_turn_count > 0
+          ? `Memory · ${item.memory_turn_count} turns`
+          : "Memory";
+      metaRow.append(chip);
+    }
+
+    selectBtn.append(name, metaRow);
+    selectBtn.addEventListener("click", () => {
+      void switchSession(item.document_id);
+    });
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "session-delete-btn";
+    delBtn.title = "Delete session";
+    delBtn.setAttribute("aria-label", `Delete ${item.filename || "session"}`);
+    const icon = createTrashIcon();
+    if (icon) delBtn.append(icon);
+    else delBtn.textContent = "×";
+    delBtn.addEventListener("click", event => {
+      event.stopPropagation();
+      openDeleteModal(item);
+    });
+
+    li.append(selectBtn, delBtn);
+    return li;
+  });
+
+  sessionList.replaceChildren(...fragmentNodes);
+}
+
+function syncSessionMemory(documentId, summary, turnCount, updatedAt = null) {
+  if (!documentId) return;
+  const target = sessions.find(item => item.document_id === documentId);
+  if (!target) return;
+  const hasMemory = Boolean(typeof summary === "string" && summary.trim().length > 0);
+  const nextTurns = Number.isInteger(turnCount) ? turnCount : 0;
+  if (
+    target.has_memory === hasMemory &&
+    target.memory_turn_count === nextTurns &&
+    (updatedAt === null || target.memory_updated_at === updatedAt)
+  ) {
+    return;
+  }
+  target.has_memory = hasMemory;
+  target.memory_turn_count = nextTurns;
+  if (updatedAt !== null) target.memory_updated_at = updatedAt;
+  renderSessions();
+}
+
+function upsertSessionFromDocument(doc) {
+  if (!doc?.document_id) return;
+  const now = Date.now() / 1000;
+  const existing = sessions.find(item => item.document_id === doc.document_id);
+  const entry = {
+    document_id: doc.document_id,
+    filename: doc.filename,
+    doc_type: doc.doc_type || "pdf",
+    page_count: doc.page_count || 1,
+    created_at: existing?.created_at ?? now,
+    last_access_at: now,
+    has_memory: existing?.has_memory ?? false,
+    memory_turn_count: existing?.memory_turn_count ?? 0,
+    memory_updated_at: existing?.memory_updated_at ?? null,
+  };
+  sessions = [entry, ...sessions.filter(item => item.document_id !== doc.document_id)];
+  renderSessions();
+}
+
+async function safeListDocuments() {
+  if (typeof listDocuments !== "function") return [];
+  try {
+    const items = await listDocuments();
+    return Array.isArray(items) ? items : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+async function refreshSessions() {
+  if (typeof listDocuments !== "function") return;
+  const items = await safeListDocuments();
+  sessions = items;
+  renderSessions();
+}
+
+async function loadTurns(documentId) {
+  if (!documentId || typeof getDocumentTurns !== "function") return [];
+  try {
+    const turns = await getDocumentTurns(documentId);
+    return Array.isArray(turns) ? turns : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function clearWorkspaceUi({ discardMemory = false } = {}) {
   activeDocument = null;
-  memory?.closeDocument();
+  if (discardMemory) memory?.discardDocument?.();
+  else memory?.closeDocument?.();
   closeDocumentSession();
   viewer.closeDocument();
   docTitle.textContent = "No document";
@@ -89,9 +306,18 @@ function clearWorkspaceUi() {
   chat.setDocument();
   uploadBtn.disabled = false;
   setUploadLabel("Upload document");
+  renderSessions();
 }
 
 function renderMemory(snapshot) {
+  if (snapshot?.documentId && snapshot.available) {
+    syncSessionMemory(
+      snapshot.documentId,
+      snapshot.summary,
+      snapshot.turnCount,
+      snapshot.updatedAt,
+    );
+  }
   if (!memoryToggleBtn || !memoryDrawer || !memoryBody) return;
   const visible = Boolean(snapshot?.available && activeDocument);
   memoryToggleBtn.hidden = !visible;
@@ -155,6 +381,14 @@ function renderMemory(snapshot) {
 
 function closeModal(modal) {
   if (modal) modal.hidden = true;
+  if (modal === deleteModal) pendingDeleteDoc = null;
+}
+
+function openDeleteModal(targetDoc) {
+  if (!targetDoc || !deleteModal) return;
+  pendingDeleteDoc = targetDoc;
+  if (deleteDocName) deleteDocName.textContent = targetDoc.filename || "this document";
+  deleteModal.hidden = false;
 }
 
 function wireBackdropClose(modal) {
@@ -167,7 +401,36 @@ globalThis.window?.addEventListener?.("notelyzer:error", event => {
   if (event?.detail) showError(String(event.detail), "error");
 });
 
+globalThis.window?.addEventListener?.("resize", syncSidebarLayout);
+globalThis.window?.addEventListener?.("pagehide", () => memory?.closeDocument?.());
+
 memory?.subscribe?.(renderMemory);
+memory?.onDocumentMemory?.(({ documentId, summary, turnCount, updatedAt }) => {
+  syncSessionMemory(documentId, summary, turnCount, updatedAt);
+});
+
+syncSidebarLayout();
+
+sidebarToggleBtn?.addEventListener("click", () => {
+  if (isCompactViewport()) {
+    mobileDrawerOpen = !mobileDrawerOpen;
+  } else {
+    desktopCollapsed = !desktopCollapsed;
+    try {
+      globalThis.localStorage?.setItem?.(SIDEBAR_STORAGE_KEY, desktopCollapsed ? "1" : "0");
+    } catch (_) {
+      /* ignore storage failures */
+    }
+  }
+  syncSidebarLayout();
+});
+
+sidebarBackdrop?.addEventListener("click", closeMobileDrawer);
+
+newSessionBtn?.addEventListener("click", () => {
+  closeMobileDrawer();
+  fileInput.click();
+});
 
 uploadBtn.addEventListener("click", () => fileInput.click());
 emptyUploadBtn?.addEventListener("click", () => fileInput.click());
@@ -191,26 +454,46 @@ closeBtn?.addEventListener("click", () => {
 });
 
 deleteDocBtn?.addEventListener("click", () => {
-  if (!activeDocument || !deleteModal) return;
-  if (deleteDocName) deleteDocName.textContent = activeDocument.filename;
-  deleteModal.hidden = false;
+  if (!activeDocument) return;
+  openDeleteModal(activeDocument);
 });
 
 deleteCancelBtn?.addEventListener("click", () => closeModal(deleteModal));
 wireBackdropClose(deleteModal);
 
 deleteConfirmBtn?.addEventListener("click", async () => {
-  const doc = activeDocument;
-  if (!doc || typeof deleteDocument !== "function") return;
+  const target = pendingDeleteDoc;
+  if (!target || typeof deleteDocument !== "function") return;
+  const isActive = Boolean(
+    activeDocument && activeDocument.document_id === target.document_id,
+  );
   deleteConfirmBtn.disabled = true;
   try {
-    uploadVersion++;
-    await deleteDocument(doc.document_id);
+    if (isActive) {
+      uploadVersion++;
+      memory?.discardDocument?.();
+      closeDocumentSession();
+    }
+    await deleteDocument(target.document_id);
     closeModal(deleteModal);
-    clearWorkspaceUi();
-    showError(`Deleted "${doc.filename}" from your account.`, "info");
+    sessions = sessions.filter(item => item.document_id !== target.document_id);
+    let switched = true;
+    if (isActive) {
+      clearWorkspaceUi({ discardMemory: true });
+      if (sessions.length && typeof getDocument === "function") {
+        switched = await switchSession(sessions[0].document_id);
+      }
+    } else {
+      renderSessions();
+    }
+    if (switched) {
+      showError(`Deleted "${target.filename}" from your account.`, "info");
+    }
   } catch (err) {
     closeModal(deleteModal);
+    if (isActive && activeDocument?.document_id === target.document_id) {
+      void memory?.openDocument?.(target.document_id);
+    }
     showError(`Could not delete document: ${err.message}`, "error");
   } finally {
     deleteConfirmBtn.disabled = false;
@@ -235,7 +518,11 @@ memoryClearBtn?.addEventListener("click", async () => {
 
 document.addEventListener?.("keydown", event => {
   if (event.key !== "Escape") return;
-  if (deleteModal && !deleteModal.hidden) closeModal(deleteModal);
+  if (deleteModal && !deleteModal.hidden) {
+    closeModal(deleteModal);
+    return;
+  }
+  if (mobileDrawerOpen) closeMobileDrawer();
 });
 
 async function showDocument(response, version) {
@@ -248,18 +535,65 @@ async function showDocument(response, version) {
   setDocBadge(response);
   if (deleteDocBtn) deleteDocBtn.disabled = false;
   tutorContext.textContent = `Active context: page 1 of ${response.page_count}`;
-  const memoryReady = memory?.openDocument(response.document_id);
-  await viewer.openDocument(response);
+  renderSessions();
+
+  const docId = response.document_id;
+  const memoryPromise = docId ? memory?.openDocument(docId) : Promise.resolve("");
+  const turnsPromise = docId ? loadTurns(docId) : Promise.resolve([]);
+  const [, , turns] = await Promise.all([
+    viewer.openDocument(response),
+    memoryPromise,
+    turnsPromise,
+  ]);
   if (version !== uploadVersion) return;
-  void memoryReady;
   chat.setDocument(response);
+  if (Array.isArray(turns) && turns.length) {
+    chat.loadHistory?.(turns);
+  }
   watcherDocumentOpened();
+}
+
+async function switchSession(documentId) {
+  if (!documentId || typeof getDocument !== "function") return false;
+  if (activeDocument && activeDocument.document_id === documentId) {
+    closeMobileDrawer();
+    return true;
+  }
+  const version = ++uploadVersion;
+  switchingDocumentId = documentId;
+  closeMobileDrawer();
+  renderSessions();
+  try {
+    const doc = await getDocument(documentId);
+    if (version !== uploadVersion) return false;
+    const existing = sessions.find(item => item.document_id === documentId);
+    if (existing) existing.last_access_at = Date.now() / 1000;
+    await showDocument(doc, version);
+    return version === uploadVersion;
+  } catch (err) {
+    if (version === uploadVersion) {
+      showError(`Could not open session: ${err.message}`, "error");
+    }
+    return false;
+  } finally {
+    if (switchingDocumentId === documentId) {
+      switchingDocumentId = null;
+      renderSessions();
+    }
+  }
 }
 
 export async function restoreCurrentDocument() {
   const version = uploadVersion;
   try {
-    await showDocument(await getCurrentDocument(), version);
+    const [listed, current] = await Promise.all([
+      safeListDocuments(),
+      getCurrentDocument(),
+    ]);
+    if (version !== uploadVersion) return;
+    sessions = listed;
+    renderSessions();
+    await showDocument(current, version);
   } catch (error) {
     if (version === uploadVersion) throw error;
   }
@@ -273,7 +607,11 @@ async function handleUpload(file) {
   if (uploadStatusText) uploadStatusText.textContent = `Uploading "${file.name}"…`;
   if (uploadBanner) uploadBanner.hidden = false;
   try {
-    await showDocument(await upload(file), version);
+    const uploaded = await upload(file);
+    if (version !== uploadVersion) return;
+    upsertSessionFromDocument(uploaded);
+    await showDocument(uploaded, version);
+    if (version === uploadVersion) void refreshSessions();
   } catch (err) {
     // Server message for unsupported / encrypted / oversized uploads.
     if (version === uploadVersion) showError(`Upload failed: ${err.message}`, "error");

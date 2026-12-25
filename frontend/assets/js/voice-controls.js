@@ -1,13 +1,17 @@
-import { LiveSession } from "./live-session.js?v=20261225-editorial";
-import { viewer } from "./document-viewer.js?v=20261225-editorial";
-import { watcher } from "./watcher.js?v=20261225-editorial";
-import { chat } from "./tutor-chat.js?v=20261225-editorial";
-import { EvidenceSession } from "./evidence-session.js?v=20261225-editorial";
-import { memoryClient } from "./memory-client.js?v=20261225-editorial";
+import { LiveSession } from "./live-session.js?v=20261225-sidebar";
+import { viewer } from "./document-viewer.js?v=20261225-sidebar";
+import { watcher } from "./watcher.js?v=20261225-sidebar";
+import { chat } from "./tutor-chat.js?v=20261225-sidebar";
+import { EvidenceSession } from "./evidence-session.js?v=20261225-sidebar";
+import { memoryClient } from "./memory-client.js?v=20261225-sidebar";
+import { saveDocumentExchange } from "./api.js?v=20261225-sidebar";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
 chat.onExchangeComplete = (userText, assistantText, page) => {
   memory?.recordExchange(userText, assistantText, page);
+  if (viewer.documentId && typeof saveDocumentExchange === "function") {
+    void saveDocumentExchange(viewer.documentId, userText, assistantText).catch(() => {});
+  }
 };
 
 const mic = document.getElementById("mic-btn");

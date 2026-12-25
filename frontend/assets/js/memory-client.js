@@ -13,7 +13,9 @@ export class MemoryClient {
     this.readController = null;
     this.flushController = null;
     this.flushing = false;
+    this.flushToken = 0;
     this.listeners = new Set();
+    this.documentListeners = new Set();
   }
 
   subscribe(listener) {
@@ -22,9 +24,44 @@ export class MemoryClient {
     return () => this.listeners.delete(listener);
   }
 
+  /** Subscribe to per-document memory updates, including background switch flushes. */
+  onDocumentMemory(listener) {
+    if (typeof listener !== "function") return () => {};
+    this.documentListeners.add(listener);
+    return () => this.documentListeners.delete(listener);
+  }
+
   _notify() {
     const snapshot = this.getSnapshot();
     for (const listener of this.listeners) listener(snapshot);
+  }
+
+  _notifyDocumentMemory(documentId, detail) {
+    if (!documentId) return;
+    const payload = {
+      documentId,
+      summary: detail?.summary || "",
+      turnCount: Number.isInteger(detail?.turnCount) ? detail.turnCount : 0,
+      updatedAt: typeof detail?.updatedAt === "number" ? detail.updatedAt : null,
+    };
+    for (const listener of this.documentListeners) listener(payload);
+  }
+
+  _resetState({ abortFlush = true } = {}) {
+    this.flushToken++;
+    this.readController?.abort();
+    this.readController = null;
+    if (abortFlush) {
+      this.flushController?.abort();
+    }
+    this.flushController = null;
+    this.flushing = false;
+    this.documentId = null;
+    this.summary = "";
+    this.turnCount = 0;
+    this.updatedAt = null;
+    this.available = false;
+    this.pendingTurns = [];
   }
 
   getSnapshot() {
@@ -50,17 +87,10 @@ export class MemoryClient {
   }
 
   async openDocument(documentId) {
-    this.readController?.abort();
-    this.flushController?.abort();
-    this.readController = null;
-    this.flushController = null;
+    this._resetState({ abortFlush: true });
     this.documentId = documentId || null;
-    this.summary = "";
-    this.turnCount = 0;
-    this.updatedAt = null;
-    this.available = false;
-    this.pendingTurns = [];
     this.enabled = Boolean(this.documentId);
+    const token = this.flushToken;
     this._notify();
     if (!this.documentId) return "";
 
@@ -72,7 +102,7 @@ export class MemoryClient {
         { credentials: "same-origin", cache: "no-store", signal: controller.signal },
       );
       if (response.status === 404) {
-        if (this.documentId === documentId) {
+        if (this.documentId === documentId && token === this.flushToken) {
           this.enabled = false;
           this.available = false;
           this._notify();
@@ -81,14 +111,18 @@ export class MemoryClient {
       }
       if (!response.ok) return "";
       const data = await response.json();
-      if (this.documentId === documentId) {
+      const summary = typeof data?.summary === "string" ? data.summary : "";
+      const turnCount = Number.isInteger(data?.turn_count) ? data.turn_count : 0;
+      const updatedAt = typeof data?.updated_at === "number" ? data.updated_at : null;
+      this._notifyDocumentMemory(documentId, { summary, turnCount, updatedAt });
+      if (this.documentId === documentId && token === this.flushToken) {
         this.available = true;
         if (typeof data?.summary === "string") this.summary = data.summary;
         if (Number.isInteger(data?.turn_count)) this.turnCount = data.turn_count;
         if (typeof data?.updated_at === "number") this.updatedAt = data.updated_at;
         this._notify();
       }
-      return this.summary;
+      return this.documentId === documentId && token === this.flushToken ? this.summary : "";
     } catch {
       return "";
     } finally {
@@ -113,15 +147,18 @@ export class MemoryClient {
   }
 
   async flush({ keepalive = false } = {}) {
-    if (!this.enabled || !this.documentId || !this.pendingTurns.length || this.flushing) {
+    if (!this.enabled || !this.documentId || !this.pendingTurns.length || (!keepalive && this.flushing)) {
       return false;
     }
     const docId = this.documentId;
+    const token = this.flushToken;
     const batch = this.pendingTurns.splice(0, 10);
     const controller = keepalive ? null : new AbortController();
     if (controller) this.flushController = controller;
-    this.flushing = true;
-    this._notify();
+    if (!keepalive) {
+      this.flushing = true;
+      this._notify();
+    }
     try {
       const response = await fetch(
         "/api/documents/" + encodeURIComponent(docId) + "/memory",
@@ -135,40 +172,51 @@ export class MemoryClient {
         },
       );
       if (response.status === 404) {
-        if (this.documentId === docId) {
+        if (this.documentId === docId && (keepalive || token === this.flushToken)) {
           this.enabled = false;
           this.available = false;
+          if (keepalive) this._notify();
         }
         return false;
       }
       if (!response.ok) return false;
       const data = await response.json();
-      if (this.documentId === docId) {
+      const summary = typeof data?.summary === "string" ? data.summary : "";
+      const turnCount = Number.isInteger(data?.turn_count) ? data.turn_count : 0;
+      const updatedAt = typeof data?.updated_at === "number" ? data.updated_at : null;
+      this._notifyDocumentMemory(docId, { summary, turnCount, updatedAt });
+      if (this.documentId === docId && (keepalive || token === this.flushToken)) {
         this.available = true;
         if (typeof data?.summary === "string") this.summary = data.summary;
         if (Number.isInteger(data?.turn_count)) this.turnCount = data.turn_count;
         if (typeof data?.updated_at === "number") this.updatedAt = data.updated_at;
+        if (keepalive) this._notify();
       }
       return true;
     } catch {
       return false;
     } finally {
-      this.flushing = false;
-      if (controller && this.flushController === controller) this.flushController = null;
-      this._notify();
+      if (!keepalive && token === this.flushToken && this.documentId === docId) {
+        this.flushing = false;
+        if (controller && this.flushController === controller) this.flushController = null;
+        this._notify();
+      } else if (controller && this.flushController === controller) {
+        this.flushController = null;
+      }
     }
   }
 
   async clear() {
     if (!this.enabled || !this.documentId) return false;
     const docId = this.documentId;
+    const token = this.flushToken;
     try {
       const response = await fetch(
         "/api/documents/" + encodeURIComponent(docId) + "/memory",
         { method: "DELETE", credentials: "same-origin" },
       );
       if (response.status === 404) {
-        if (this.documentId === docId) {
+        if (this.documentId === docId && token === this.flushToken) {
           this.enabled = false;
           this.available = false;
           this._notify();
@@ -176,7 +224,8 @@ export class MemoryClient {
         return false;
       }
       if (!response.ok) return false;
-      if (this.documentId === docId) {
+      this._notifyDocumentMemory(docId, { summary: "", turnCount: 0, updatedAt: null });
+      if (this.documentId === docId && token === this.flushToken) {
         this.summary = "";
         this.turnCount = 0;
         this.updatedAt = null;
@@ -193,16 +242,13 @@ export class MemoryClient {
     if (this.enabled && this.documentId && this.pendingTurns.length) {
       void this.flush({ keepalive: true });
     }
-    this.readController?.abort();
-    this.flushController?.abort();
-    this.readController = null;
-    this.flushController = null;
-    this.documentId = null;
-    this.summary = "";
-    this.turnCount = 0;
-    this.updatedAt = null;
-    this.available = false;
-    this.pendingTurns = [];
+    this._resetState({ abortFlush: false });
+    this._notify();
+  }
+
+  /** Drop active memory state without flushing — used before permanent deletion. */
+  discardDocument() {
+    this._resetState({ abortFlush: true });
     this._notify();
   }
 }

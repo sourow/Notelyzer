@@ -1,5 +1,5 @@
-import { viewer } from "./document-viewer.js?v=20261225-editorial";
-import { renderMathIntoElement } from "./math.js?v=20261225-editorial";
+import { viewer } from "./document-viewer.js?v=20261225-sidebar";
+import { renderMathIntoElement } from "./math.js?v=20261225-sidebar";
 
 const messages = document.getElementById("chat-messages");
 const input = document.getElementById("chat-input");
@@ -145,18 +145,32 @@ function receive(content, onComplete) {
   }
 }
 
-function finishAnswer() {
-  if (answer) {
-    if (typeof renderMathIntoElement === "function") {
-      renderMathIntoElement(answer, answer.textContent);
-    } else {
-      globalThis.window?.renderMathInElement?.(answer, {
-        delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }],
-        throwOnError: false,
-      });
-    }
+function renderBubbleMath(element, text) {
+  if (typeof renderMathIntoElement === "function") {
+    renderMathIntoElement(element, text);
+  } else {
+    globalThis.window?.renderMathInElement?.(element, {
+      delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }],
+      throwOnError: false,
+    });
   }
+}
+
+function finishAnswer() {
+  if (answer) renderBubbleMath(answer, answer.textContent);
   answer = null;
+}
+
+function loadHistory(turns) {
+  if (!Array.isArray(turns) || !turns.length) return;
+  for (const turn of turns) {
+    const role = turn?.role === "user" ? "user" : turn?.role === "assistant" ? "assistant" : null;
+    const content = typeof turn?.content === "string" ? turn.content.trim() : "";
+    if (!role || !content) continue;
+    const body = addBubble(role, content, "");
+    if (role === "assistant") renderBubbleMath(body, content);
+  }
+  messages.scrollTop = messages.scrollHeight;
 }
 
 function setDocument() {
@@ -203,4 +217,4 @@ document.addEventListener("selectionchange", () => {
 });
 
 setDocument();
-export const chat = { ask, receive, setDocument, finishAnswer, sendQuestion: null, onExchangeComplete: null };
+export const chat = { ask, receive, setDocument, loadHistory, finishAnswer, sendQuestion: null, onExchangeComplete: null };

@@ -130,6 +130,75 @@ test("source citation chip renders as a button that jumps to the cited PDF page"
   assert.deepEqual(jumped, [2]);
 });
 
+test("tutor chat loadHistory renders user and assistant bubbles and applies math only to assistant", () => {
+  const createdBubbles = [];
+  const mathCalls = [];
+  const makeNode = tag => ({
+    tag,
+    className: "",
+    textContent: "",
+    children: [],
+    listeners: {},
+    append(...nodes) {
+      this.children.push(...nodes);
+      for (const node of nodes) {
+        if (typeof node === "string") this.textContent += node;
+      }
+    },
+    addEventListener(type, fn) { this.listeners[type] = fn; },
+    querySelector() { return null; },
+    replaceChildren(...nodes) { this.children = [...nodes]; },
+  });
+  const elements = new Map();
+  const getEl = id => {
+    if (!elements.has(id)) {
+      const node = { ...makeNode("div"), scrollTop: 0, scrollHeight: 120 };
+      if (id === "chat-messages") {
+        const origAppend = node.append.bind(node);
+        node.append = (...args) => {
+          createdBubbles.push(...args);
+          origAppend(...args);
+        };
+      }
+      elements.set(id, node);
+    }
+    return elements.get(id);
+  };
+  const sandbox = vm.createContext({
+    viewer: { docType: "pdf", currentPage: 1 },
+    document: {
+      getElementById: getEl,
+      querySelector: getEl,
+      createElement: makeNode,
+      createTextNode: text => ({ text }),
+      addEventListener() {},
+    },
+    renderMathIntoElement(el, text) {
+      mathCalls.push({ el, text });
+    },
+  });
+  const source = readJs("tutor-chat.js")
+    .replace(/^import .*;\r?\n/gm, "")
+    .replace("export const chat", "const chat");
+  vm.runInContext(source, sandbox);
+
+  sandbox.savedTurns = [
+    { role: "user", content: "What is $x^2$?" },
+    { role: "assistant", content: "It is $x$ times $x$." },
+    { role: "system", content: "ignored" },
+    { role: "user", content: "   " },
+  ];
+  vm.runInContext("chat.loadHistory(savedTurns)", sandbox);
+
+  assert.equal(createdBubbles.length, 2);
+  assert.equal(createdBubbles[0].className, "bubble user");
+  assert.equal(createdBubbles[0].children[0].textContent, "What is $x^2$?");
+  assert.equal(createdBubbles[1].className, "bubble assistant");
+  assert.equal(createdBubbles[1].children[0].textContent, "It is $x$ times $x$.");
+  assert.equal(mathCalls.length, 1);
+  assert.equal(mathCalls[0].text, "It is $x$ times $x$.");
+});
+
 test("reader toolbar zoom buttons update readout and reset zoom", () => {
   const elements = new Map();
   function element(id) {

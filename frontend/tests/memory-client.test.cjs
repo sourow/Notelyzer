@@ -94,3 +94,122 @@ test("silently disables on 404 and aborts stale reads on document switch", async
   assert.equal(second, "Topics: Doc B");
   assert.equal(client.getSummary(), "Topics: Doc B");
 });
+
+test("discardDocument aborts in-flight work and drops pending turns without flushing", async () => {
+  const calls = [];
+  const aborted = [];
+  const MemoryClient = loadMemoryClient((url, opts = {}) => {
+    calls.push({ url, method: opts.method || "GET", keepalive: Boolean(opts.keepalive) });
+    if ((opts.method || "GET") === "GET") {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ summary: "Topics: Doc A", turn_count: 4, updated_at: 1700000000 }),
+      });
+    }
+    return new Promise((_, reject) => {
+      opts.signal?.addEventListener("abort", () => {
+        aborted.push(url);
+        reject(new Error("aborted"));
+      });
+    });
+  });
+
+  const client = new MemoryClient(5);
+  await client.openDocument("doc-delete-me");
+  client.recordExchange("Q1", "A1", 1);
+  client.recordExchange("Q2", "A2", 1);
+
+  client.discardDocument();
+  assert.equal(calls.filter(c => c.method === "POST").length, 0, "discardDocument must not flush");
+  assert.equal(client.documentId, null);
+  assert.equal(client.getSummary(), "");
+  assert.equal(client.flushing, false);
+
+  // Also verify an in-flight manual flush is aborted cleanly on discardDocument.
+  await client.openDocument("doc-inflight");
+  client.recordExchange("Q1", "A1", 1);
+  const inflight = client.flush();
+  assert.equal(client.flushing, true);
+  client.discardDocument();
+  assert.equal(client.flushing, false);
+  await inflight;
+  assert.equal(aborted.length, 1);
+});
+
+test("rapid session switch flushes A with keepalive, isolates late responses, and notifies sidebar updates", async () => {
+  const posts = [];
+  const docUpdates = [];
+  let resolveDocAPost;
+
+  const MemoryClient = loadMemoryClient((url, opts = {}) => {
+    const method = opts.method || "GET";
+    if (method === "GET") {
+      if (url.includes("doc-a")) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ summary: "", turn_count: 0, updated_at: null }) });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ summary: "Topics: Doc B\nStruggles: None\nResolved: Intro\nNext: Quiz", turn_count: 5, updated_at: 1700000100 }),
+      });
+    }
+    posts.push({ url, keepalive: Boolean(opts.keepalive), turns: JSON.parse(opts.body).turns });
+    if (url.includes("doc-a")) {
+      return new Promise(resolve => {
+        resolveDocAPost = () => resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            summary: "Topics: Doc A\nStruggles: None\nResolved: 2 turns\nNext: Practice",
+            turn_count: 2,
+            updated_at: 1700000200,
+          }),
+        });
+      });
+    }
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        summary: "Topics: Doc B updated",
+        turn_count: 6,
+        updated_at: 1700000300,
+      }),
+    });
+  });
+
+  const client = new MemoryClient(5);
+  client.onDocumentMemory(update => docUpdates.push(update));
+
+  await client.openDocument("doc-a");
+  client.recordExchange("A Q1", "A A1", 1);
+  client.recordExchange("A Q2", "A A2", 2);
+
+  // Switch from A -> B before A's background flush settles.
+  client.closeDocument();
+  assert.equal(client.flushing, false, "flushing flag must reset synchronously on close");
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].keepalive, true);
+  assert.equal(posts[0].turns.length, 4);
+
+  await client.openDocument("doc-b");
+  assert.equal(client.getSummary(), "Topics: Doc B\nStruggles: None\nResolved: Intro\nNext: Quiz");
+  assert.equal(client.flushing, false);
+
+  // Now Doc A's late keepalive response arrives while Doc B is active.
+  resolveDocAPost();
+  await new Promise(resolve => setImmediate(resolve));
+
+  // Doc B's active summary must be completely untouched, while Doc A's sidebar update was emitted.
+  assert.equal(client.documentId, "doc-b");
+  assert.equal(client.getSummary(), "Topics: Doc B\nStruggles: None\nResolved: Intro\nNext: Quiz");
+  assert.equal(client.turnCount, 5);
+  const docAUpdate = docUpdates.find(u => u.documentId === "doc-a" && u.turnCount === 2);
+  assert.ok(docAUpdate, "expected background document memory update for doc-a");
+
+  // Doc B can still flush its own new turn cleanly.
+  client.recordExchange("B Q1", "B A1", 1);
+  assert.equal(await client.flush(), true);
+  assert.equal(client.getSummary(), "Topics: Doc B updated");
+});

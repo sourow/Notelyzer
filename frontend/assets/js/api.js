@@ -1,4 +1,4 @@
-/** Same-origin document upload, restoration, and deletion. */
+/** Same-origin document upload, session listing, restoration, turns, and deletion. */
 
 async function parseError(response) {
   try {
@@ -21,12 +21,62 @@ export async function upload(file) {
   return response.json();
 }
 
-/** Latest persistent upload belonging to the current session's account. */
+/** List all active persistent study sessions owned by the current account. */
+export async function listDocuments() {
+  const response = await fetch("/api/documents", {
+    cache: "no-store",
+    credentials: "same-origin",
+  });
+  if (!response.ok) throw new Error(await parseError(response));
+  const body = await response.json();
+  return Array.isArray(body?.documents) ? body.documents : [];
+}
+
+/** Latest accessed persistent upload belonging to the current session's account. */
 export async function getCurrentDocument() {
   const response = await fetch("/api/documents/current", { cache: "no-store" });
   if (response.status === 204) return null;
   if (!response.ok) throw new Error(await parseError(response));
   return response.json();
+}
+
+/** Load one owned document by ID and promote its last_access_at timestamp. */
+export async function getDocument(documentId) {
+  const response = await fetch(
+    `/api/documents/${encodeURIComponent(documentId)}`,
+    { cache: "no-store", credentials: "same-origin" },
+  );
+  if (!response.ok) throw new Error(await parseError(response));
+  return response.json();
+}
+
+/** Fetch saved chat turns for an owned document; degrades gracefully to []. */
+export async function getDocumentTurns(documentId) {
+  try {
+    const response = await fetch(
+      `/api/documents/${encodeURIComponent(documentId)}/turns`,
+      { cache: "no-store", credentials: "same-origin" },
+    );
+    if (!response.ok) return [];
+    const body = await response.json();
+    return Array.isArray(body?.turns) ? body.turns : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+/** Persist one completed user/assistant exchange for an owned document. */
+export async function saveDocumentExchange(documentId, question, answer) {
+  const response = await fetch(
+    `/api/documents/${encodeURIComponent(documentId)}/turns`,
+    {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, answer }),
+    },
+  );
+  if (!response.ok) throw new Error(await parseError(response));
 }
 
 /** Permanently remove an owned document (and its history/memory) from SQLite. */
