@@ -1,87 +1,446 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Documentation — Notelyzer</title>
-  <link rel="stylesheet" href="/css/styles.css" />
+  <title>Notelyzer — Live Documentation &amp; Pitch Deck</title>
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261225-editorial" />
+  <link rel="stylesheet" href="/assets/css/docs.css?v=20261225-docs" />
+  <script type="module" src="/assets/js/docs.js?v=20261225-docs"></script>
 </head>
-<body>
-  <header class="site-header">
-    <div class="site-header-inner">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">N</span><span>Notelyzer</span></a>
-      <nav class="nav-links" aria-label="Primary navigation">
-        <a href="/app">Workspace</a>
-        <a href="/docs" aria-current="page">Docs</a>
-        <a href="/architecture">Architecture</a>
-        <a href="/data">Data &amp; Privacy</a>
-        <a href="/security">Security</a>
-        <a href="/presentation">Presentation</a>
-        <a href="/pitchdeck">Pitch Deck</a>
-        <a href="/prompt">Prompt</a>
+<body class="docs-body">
+  <header class="site-header docs-header">
+    <div class="docs-header-inner">
+      <a class="brand docs-brand-link" href="/docs">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <span>Notelyzer</span>
+        <span class="badge badge-accent">Live Docs</span>
+      </a>
+
+      <nav class="docs-nav" aria-label="Documentation sections">
+        <a href="#pitch-deck">Pitch Deck</a>
+        <a href="#live-dashboard">Live Dashboard</a>
+        <a href="#tech-docs">Technical Docs</a>
+        <a href="#team">Team</a>
       </nav>
+
+      <div class="docs-header-actions">
+        <a class="btn btn-sm" href="/">Workspace</a>
+        <a class="btn btn-sm" href="/api/docs">Swagger API</a>
+        <a id="docs-signin-link" class="btn btn-sm" href="/login.html?next=%2Fdocs" hidden>Sign in</a>
+        <button id="admin-toggle-btn" class="btn btn-sm primary" type="button" aria-controls="admin-drawer" aria-expanded="false" hidden>
+          Admin Panel
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="container prose">
-    <h1>Product Setup, Limits &amp; Results</h1>
-    <p class="subtitle">Operational guide for running Notelyzer locally and on Render HTTPS hosting.</p>
+  <div id="admin-preview-banner" class="status-banner warn docs-preview-banner" role="status" hidden>
+    <span id="admin-preview-text"></span>
+    <button id="banner-open-admin" class="btn btn-sm" type="button">Manage visibility</button>
+  </div>
 
-    <h2>Quick Start</h2>
-    <pre><code>python -m venv .venv
-python -m pip install -r backend/requirements.txt
-python -m uvicorn app:app --app-dir backend --port 8000</code></pre>
-    <p>Render start command:</p>
-    <pre><code>python -m uvicorn app:app --app-dir backend --host 0.0.0.0 --port $PORT</code></pre>
+  <div id="docs-error-banner" class="status-banner error" role="alert" hidden>
+    <span id="docs-error-text"></span>
+    <button id="docs-error-dismiss" class="btn btn-sm" type="button">Dismiss</button>
+  </div>
 
-    <h2>Key Endpoints</h2>
-    <table>
-      <thead><tr><th>Route</th><th>Purpose</th></tr></thead>
-      <tbody>
-        <tr><td><code>GET /api/health</code></td><td>Returns <code>{"status":"ok"}</code> for readiness checks.</td></tr>
-        <tr><td><code>GET /api/docs</code> &amp; <code>/openapi.json</code></td><td>Interactive FastAPI Swagger UI and schema.</td></tr>
-        <tr><td><code>POST /api/session</code></td><td>Creates or reuses cookie session and returns consent grants.</td></tr>
-        <tr><td><code>POST /api/session/consent</code></td><td>Updates <code>storage</code> or <code>google</code> consent transactionally.</td></tr>
-        <tr><td><code>POST /api/documents/upload</code></td><td>Stores PDF, JPEG, PNG, or WebP chunks in private SQLite.</td></tr>
-        <tr><td><code>GET /api/documents/{id}</code> / <code>/file</code></td><td>Metadata and streamed original bytes with <code>no-store</code>.</td></tr>
-        <tr><td><code>DELETE /api/documents/{id}</code></td><td>Deletes owned private upload and history.</td></tr>
-        <tr><td><code>POST /api/voice/live-token</code></td><td>Mints single-use constrained Gemini Live ephemeral token.</td></tr>
-        <tr><td><code>POST /api/tutor/term-hint</code></td><td>Optional local Ollama term extractor (disabled by default).</td></tr>
-        <tr><td><code>POST /api/documents/{id}/supporting-passage</code></td><td>Optional exact-offset SQLite passage lookup (disabled by default).</td></tr>
-      </tbody>
-    </table>
+  <main class="docs-main">
+    <!-- Hero -->
+    <section class="docs-hero" aria-labelledby="docs-hero-title">
+      <div class="docs-hero-copy">
+        <span class="badge badge-accent">Single Source of Truth &middot; Auto-Synced</span>
+        <h1 id="docs-hero-title">Notelyzer</h1>
+        <p id="docs-tagline" class="docs-lead">Read, mark, and ask questions right on the page.</p>
+        <div class="docs-hero-actions">
+          <a class="btn primary" href="/">Open Workspace</a>
+          <a class="btn" href="/api/docs">Explore Swagger API</a>
+          <button id="mode-toggle-btn" class="btn" type="button" aria-pressed="false">Slide Focus Mode</button>
+        </div>
+      </div>
 
-    <h2>Configured Limits</h2>
-    <table>
-      <thead><tr><th>Limit</th><th>Default</th></tr></thead>
-      <tbody>
-        <tr><td>Max upload size</td><td>50 MB (<code>MAX_UPLOAD_MB=50</code>)</td></tr>
-        <tr><td>Max image resolution</td><td>16,000,000 pixels</td></tr>
-        <tr><td>Session &amp; upload idle expiry</td><td>1 hour (swept at startup and every 60 s)</td></tr>
-        <tr><td>SQLite chunk size</td><td>1 MiB (<code>DB_CHUNK_SIZE_BYTES=1048576</code>)</td></tr>
-        <tr><td>Mark crop size / quality</td><td>≤1,600 px, 25 CSS px padding, JPEG 0.85</td></tr>
-        <tr><td>Gemini Live token lifetime</td><td>1 use, 1 min setup, 30 min session expiry</td></tr>
-        <tr><td>Local evidence bounds</td><td>2 MiB sidecar, 200 pages, 4 s timeout</td></tr>
-        <tr><td>Local term helper bounds</td><td>320-char excerpt, 1–5 verbatim words, 1 job, 6 s timeout</td></tr>
-      </tbody>
-    </table>
+      <aside class="docs-hero-summary" aria-label="Snapshot summary">
+        <div class="docs-status-row">
+          <span class="docs-live-dot" aria-hidden="true"></span>
+          <span id="hero-visibility-label">Public</span>
+          <span id="hero-sync-time" class="docs-muted-sm"></span>
+        </div>
+        <dl class="docs-hero-stats">
+          <div><dt>Users</dt><dd id="hero-stat-users">&ndash;</dd></div>
+          <div><dt>Active Docs</dt><dd id="hero-stat-docs">&ndash;</dd></div>
+          <div><dt>API Routes</dt><dd id="hero-stat-apis">&ndash;</dd></div>
+          <div><dt>Uptime</dt><dd id="hero-stat-uptime">&ndash;</dd></div>
+        </dl>
+      </aside>
+    </section>
 
-    <h2>Fine-Tuned Local Model Benchmark (Laptop Pilot)</h2>
-    <p>Optional term extraction uses <code>LiquidAI LFM2.5-1.2B-Instruct</code> fine-tuned with LoRA (3 epochs, rank 8, 269 examples, Q4_K_M, 731 MB) evaluated on 26 previously unseen laptop CPU test examples.</p>
-    <table>
-      <thead><tr><th>Metric</th><th>Base Model</th><th>Fine-Tuned E3</th></tr></thead>
-      <tbody>
-        <tr><td>Overall accuracy</td><td>3.85% (1/26)</td><td>80.77% (21/26)</td></tr>
-        <tr><td>Precision</td><td>3.85%</td><td>81.82%</td></tr>
-        <tr><td>Correct abstentions</td><td>0/12 (0%)</td><td>12/12 (100%)</td></tr>
-        <tr><td>Term recall</td><td>7.14% (1/14)</td><td>64.29% (9/14)</td></tr>
-        <tr><td>Invalid / incomplete outputs</td><td>25 / 0</td><td>0 / 0</td></tr>
-        <tr><td>Median CPU inference</td><td>1.220 s</td><td>1.151 s</td></tr>
-      </tbody>
-    </table>
-    <p><small>Note: Sample size is 26 unseen examples; treat percentages as preliminary benchmark results. Cloud production keeps <code>LOCAL_EVIDENCE_ENABLED=0</code> and <code>LOCAL_TERM_HELPER_ENABLED=0</code>.</small></p>
+    <!-- Pitch Deck -->
+    <section id="pitch-deck" class="docs-section" aria-labelledby="pitch-heading">
+      <div class="docs-section-head">
+        <div>
+          <span class="docs-kicker">01 &middot; Pitch Deck</span>
+          <h2 id="pitch-heading">Product &amp; Strategy</h2>
+        </div>
+        <div id="slide-controls" class="slide-controls" hidden>
+          <button id="slide-prev" class="btn btn-sm" type="button">&larr; Prev</button>
+          <span id="slide-counter" class="docs-counter">1 / 1</span>
+          <button id="slide-next" class="btn btn-sm" type="button">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div id="pitch-deck-container" class="pitch-grid" aria-live="polite">
+        <p class="docs-placeholder">Loading pitch deck sections&hellip;</p>
+      </div>
+    </section>
+
+    <!-- Live System Dashboard -->
+    <section id="live-dashboard" class="docs-section" aria-labelledby="dashboard-heading">
+      <div class="docs-section-head">
+        <div>
+          <span class="docs-kicker">02 &middot; Live Dashboard</span>
+          <h2 id="dashboard-heading">System State &amp; Telemetry</h2>
+        </div>
+        <div class="docs-toolbar-inline">
+          <span id="last-refresh-label" class="docs-muted-sm">Auto-refreshes every 30&nbsp;s</span>
+          <button id="refresh-live-btn" class="btn btn-sm" type="button">Refresh</button>
+        </div>
+      </div>
+
+      <div id="kpi-grid" class="kpi-grid">
+        <article class="kpi-card"><span class="kpi-label">Registered users</span><strong id="kpi-users">&ndash;</strong></article>
+        <article class="kpi-card"><span class="kpi-label">Active documents</span><strong id="kpi-docs">&ndash;</strong></article>
+        <article class="kpi-card"><span class="kpi-label">Indexed pages</span><strong id="kpi-pages">&ndash;</strong></article>
+        <article class="kpi-card"><span class="kpi-label">Memory summaries</span><strong id="kpi-memory">&ndash;</strong></article>
+        <article class="kpi-card"><span class="kpi-label">Tutor turns</span><strong id="kpi-turns">&ndash;</strong></article>
+        <article class="kpi-card"><span class="kpi-label">Term hints</span><strong id="kpi-hints">&ndash;</strong></article>
+        <article class="kpi-card"><span class="kpi-label">Team members</span><strong id="kpi-team">&ndash;</strong></article>
+        <article class="kpi-card"><span class="kpi-label">SQLite DB size</span><strong id="kpi-db">&ndash;</strong></article>
+      </div>
+
+      <div class="dashboard-split">
+        <div class="docs-card">
+          <h3>Runtime &amp; AI Configuration</h3>
+          <div id="runtime-badges" class="runtime-badges"></div>
+          <dl id="runtime-details" class="runtime-dl"></dl>
+        </div>
+
+        <div class="docs-card">
+          <div class="docs-card-head">
+            <h3>Recent Activity</h3>
+            <span class="badge">Sanitized</span>
+          </div>
+          <ul id="events-feed" class="events-feed">
+            <li class="docs-muted-sm">Loading activity&hellip;</li>
+          </ul>
+          <p class="docs-privacy-note">User emails, filenames, document text, and chat transcripts are excluded.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Technical Documentation -->
+    <section id="tech-docs" class="docs-section" aria-labelledby="tech-heading">
+      <div class="docs-section-head">
+        <div>
+          <span class="docs-kicker">03 &middot; Technical Documentation</span>
+          <h2 id="tech-heading">Architecture, Data Flow &amp; Live API Catalog</h2>
+        </div>
+      </div>
+
+      <div class="diagram-grid">
+        <figure class="docs-card diagram-card">
+          <figcaption><strong>System Architecture</strong> — Browser, FastAPI, SQLite WAL, Gemini Live &amp; Optional Local Pilot</figcaption>
+          <svg class="docs-svg" viewBox="0 0 760 230" role="img" aria-label="Notelyzer system architecture diagram">
+            <defs>
+              <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M0 1 L10 5 L0 9 Z" fill="#135d52" />
+              </marker>
+            </defs>
+            <rect x="14" y="28" width="166" height="92" rx="10" fill="#f6f4ef" stroke="#135d52" stroke-width="1.6" />
+            <text x="97" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="#135d52">Browser Workspace</text>
+            <text x="97" y="74" text-anchor="middle" font-size="10.5" fill="#172026">PDF.js 4.10 + Text Layer</text>
+            <text x="97" y="90" text-anchor="middle" font-size="10.5" fill="#172026">Ink Canvas &amp; Watcher</text>
+            <text x="97" y="106" text-anchor="middle" font-size="10.5" fill="#4b5862">AudioWorklet PCM16</text>
+
+            <rect x="218" y="28" width="166" height="92" rx="10" fill="#ffffff" stroke="#bdb7a8" stroke-width="1.6" />
+            <text x="301" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="#172026">FastAPI Backend</text>
+            <text x="301" y="74" text-anchor="middle" font-size="10.5" fill="#4b5862">Auth &amp; Session Cookies</text>
+            <text x="301" y="90" text-anchor="middle" font-size="10.5" fill="#4b5862">PyMuPDF / Pillow Validation</text>
+            <text x="301" y="106" text-anchor="middle" font-size="10.5" fill="#4b5862">Token Issuer &amp; /docs Hub</text>
+
+            <rect x="422" y="20" width="150" height="74" rx="10" fill="#f6f4ef" stroke="#bdb7a8" stroke-width="1.6" />
+            <text x="497" y="45" text-anchor="middle" font-size="12" font-weight="700" fill="#172026">SQLite WAL Store</text>
+            <text x="497" y="64" text-anchor="middle" font-size="10.5" fill="#4b5862">1 MiB Chunks + SHA-256</text>
+            <text x="497" y="80" text-anchor="middle" font-size="10.5" fill="#4b5862">Pages, Memory &amp; Docs</text>
+
+            <rect x="422" y="128" width="150" height="76" rx="10" fill="#e5f1ee" stroke="#135d52" stroke-width="1.6" />
+            <text x="497" y="154" text-anchor="middle" font-size="12" font-weight="700" fill="#135d52">Gemini Live API</text>
+            <text x="497" y="173" text-anchor="middle" font-size="10.5" fill="#172026">Single-Use Auth Token</text>
+            <text x="497" y="189" text-anchor="middle" font-size="10.5" fill="#4b5862">Direct Browser WebSocket</text>
+
+            <rect x="606" y="70" width="140" height="86" rx="10" fill="#fdf2e3" stroke="#9a5b13" stroke-width="1.6" />
+            <text x="676" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#9a5b13">Ollama (Optional)</text>
+            <text x="676" y="116" text-anchor="middle" font-size="10.5" fill="#172026">Loopback 127.0.0.1</text>
+            <text x="676" y="132" text-anchor="middle" font-size="10.5" fill="#4b5862">Term Hint &amp; 5-Chat</text>
+            <text x="676" y="146" text-anchor="middle" font-size="10.5" fill="#4b5862">Study Memory</text>
+
+            <line x1="180" y1="74" x2="215" y2="74" stroke="#135d52" stroke-width="1.6" marker-end="url(#arrow-teal)" />
+            <line x1="384" y1="57" x2="419" y2="57" stroke="#135d52" stroke-width="1.6" marker-end="url(#arrow-teal)" />
+            <path d="M97 120 L97 166 L419 166" fill="none" stroke="#135d52" stroke-width="1.6" marker-end="url(#arrow-teal)" />
+            <text x="255" y="159" text-anchor="middle" font-size="10" fill="#135d52">Silent evidence + turns + PCM16 audio</text>
+            <line x1="384" y1="100" x2="419" y2="146" stroke="#135d52" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-teal)" />
+            <text x="355" y="136" text-anchor="end" font-size="9.5" fill="#4b5862">mint token</text>
+            <path d="M384 88 L402 111 L603 111" fill="none" stroke="#9a5b13" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-teal)" />
+          </svg>
+        </figure>
+
+        <figure class="docs-card diagram-card">
+          <figcaption><strong>Data Flow</strong> — Separation of Passive Evidence vs. Explicit Tutor Turns</figcaption>
+          <svg class="docs-svg" viewBox="0 0 760 175" role="img" aria-label="Notelyzer silent evidence versus explicit turn data flow diagram">
+            <defs>
+              <marker id="arrow-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M0 1 L10 5 L0 9 Z" fill="#172026" />
+              </marker>
+            </defs>
+            <rect x="14" y="20" width="170" height="54" rx="8" fill="#f6f4ef" stroke="#bdb7a8" stroke-width="1.4" />
+            <text x="99" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#172026">Page / Select / Mark</text>
+            <text x="99" y="59" text-anchor="middle" font-size="10" fill="#4b5862">80 ms dedupe &amp; crop</text>
+
+            <rect x="220" y="20" width="215" height="54" rx="8" fill="#eeebe3" stroke="#bdb7a8" stroke-width="1.4" />
+            <text x="327" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#172026">turnComplete: false</text>
+            <text x="327" y="59" text-anchor="middle" font-size="10" fill="#4b5862">Silent context update (no reply)</text>
+
+            <rect x="14" y="100" width="170" height="54" rx="8" fill="#e5f1ee" stroke="#135d52" stroke-width="1.4" />
+            <text x="99" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#135d52">Question / Explain / Mic</text>
+            <text x="99" y="139" text-anchor="middle" font-size="10" fill="#172026">Bound to active page &amp; mark</text>
+
+            <rect x="220" y="100" width="215" height="54" rx="8" fill="#135d52" />
+            <text x="327" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">turnComplete: true / PCM16</text>
+            <text x="327" y="139" text-anchor="middle" font-size="10" fill="#e5f1ee">Streaming audio + transcript</text>
+
+            <rect x="476" y="46" width="268" height="84" rx="10" fill="#ffffff" stroke="#135d52" stroke-width="1.5" />
+            <text x="610" y="72" text-anchor="middle" font-size="11.5" font-weight="700" fill="#135d52">Grounded Response &amp; Memory</text>
+            <text x="610" y="92" text-anchor="middle" font-size="10" fill="#172026">Optional exact-offset quote lookup</text>
+            <text x="610" y="109" text-anchor="middle" font-size="10" fill="#4b5862">Batch 5-chat summary to SQLite (when enabled)</text>
+
+            <line x1="184" y1="47" x2="217" y2="47" stroke="#172026" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+            <line x1="184" y1="127" x2="217" y2="127" stroke="#172026" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+            <line x1="435" y1="47" x2="473" y2="75" stroke="#172026" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-ink)" />
+            <line x1="435" y1="127" x2="473" y2="100" stroke="#172026" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+          </svg>
+        </figure>
+      </div>
+
+      <div class="dashboard-split">
+        <div class="docs-card">
+          <h3>Configured Limits</h3>
+          <table class="docs-table">
+            <thead><tr><th>Setting</th><th>Live Value</th></tr></thead>
+            <tbody id="limits-table-body"></tbody>
+          </table>
+        </div>
+
+        <div class="docs-card">
+          <h3>Core Stack</h3>
+          <ul class="stack-list">
+            <li><strong>Backend:</strong> Python 3.11+, FastAPI, Pydantic, Uvicorn, PyMuPDF, Pillow, httpx</li>
+            <li><strong>Persistence:</strong> SQLite (WAL mode) with 1&nbsp;MiB chunked binary storage &amp; SHA-256</li>
+            <li><strong>Frontend:</strong> Vanilla ES modules, vendored PDF.js 4.10.38, vendored KaTeX 0.16.11</li>
+            <li><strong>AI &amp; Voice:</strong> Google Gemini Live (ephemeral constrained tokens) + optional loopback Ollama</li>
+            <li><strong>Auth:</strong> PBKDF2-SHA256 passwords + opaque HttpOnly SameSite=Lax cookies</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="docs-card api-catalog-card">
+        <div class="api-catalog-head">
+          <div>
+            <h3>Live API Catalog</h3>
+            <p class="docs-muted-sm">Introspected directly from FastAPI <code>app.routes</code>.</p>
+          </div>
+          <div class="api-catalog-controls">
+            <label for="api-search" class="sr-only">Filter API routes</label>
+            <input id="api-search" class="docs-input" type="search" placeholder="Filter by path, method, or summary&hellip;" />
+            <div class="filter-pills" role="group" aria-label="Filter by access level">
+              <button class="btn btn-sm active" type="button" data-auth-filter="all">All</button>
+              <button class="btn btn-sm" type="button" data-auth-filter="public">Public</button>
+              <button class="btn btn-sm" type="button" data-auth-filter="user">User</button>
+              <button class="btn btn-sm" type="button" data-auth-filter="admin">Admin</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="docs-table">
+            <thead><tr><th>Method</th><th>Path</th><th>Access</th><th>Description</th></tr></thead>
+            <tbody id="api-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Team Showcase -->
+    <section id="team" class="docs-section" aria-labelledby="team-heading">
+      <div class="docs-section-head">
+        <div>
+          <span class="docs-kicker">04 &middot; Team</span>
+          <h2 id="team-heading">Builders &amp; Maintainers</h2>
+        </div>
+      </div>
+
+      <div id="team-grid" class="team-grid">
+        <p class="docs-placeholder">Loading team profiles&hellip;</p>
+      </div>
+    </section>
   </main>
 
-  <footer class="site-footer">Notelyzer • <a href="/app">Open Workspace</a> • <a href="/prompt">Executed Prompt</a></footer>
+  <footer class="site-footer">
+    Notelyzer Live Documentation &middot; <a href="/">Workspace</a> &middot; <a href="/api/docs">Swagger API</a>
+  </footer>
+
+  <!-- Slide-over Admin Panel -->
+  <div id="admin-backdrop" class="admin-backdrop" hidden></div>
+  <aside id="admin-drawer" class="admin-drawer" role="dialog" aria-modal="true" aria-labelledby="admin-drawer-title" hidden>
+    <div class="admin-drawer-head">
+      <div>
+        <h2 id="admin-drawer-title">Docs Admin Panel</h2>
+        <p class="docs-muted-sm">Changes persist to SQLite and update <code>/docs</code> immediately.</p>
+      </div>
+      <button id="admin-close-btn" class="btn btn-sm" type="button" aria-label="Close admin panel">&times;</button>
+    </div>
+
+    <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+      <button class="admin-tab active" type="button" role="tab" aria-selected="true" data-tab="visibility">Visibility</button>
+      <button class="admin-tab" type="button" role="tab" aria-selected="false" data-tab="pitch">Pitch Deck</button>
+      <button class="admin-tab" type="button" role="tab" aria-selected="false" data-tab="team">Team</button>
+    </div>
+
+    <div id="admin-feedback" class="admin-feedback" role="status" hidden></div>
+
+    <div class="admin-drawer-body">
+      <!-- Visibility Tab -->
+      <form id="visibility-form" class="admin-pane" data-pane="visibility">
+        <label class="admin-switch-row">
+          <input id="vis-enabled" type="checkbox" />
+          <span>
+            <strong>Publicly enabled</strong>
+            <small>When off, visitors receive 404 while admins can still preview.</small>
+          </span>
+        </label>
+
+        <label class="admin-field">
+          <span>Product tagline</span>
+          <input id="vis-tagline" class="docs-input" type="text" maxlength="200" placeholder="Read, mark, and ask questions right on the page." />
+        </label>
+
+        <label class="admin-field">
+          <span>Visible from (local time, optional)</span>
+          <input id="vis-from" class="docs-input" type="datetime-local" />
+        </label>
+
+        <label class="admin-field">
+          <span>Visible until (local time, optional)</span>
+          <input id="vis-until" class="docs-input" type="datetime-local" />
+        </label>
+
+        <p id="vis-current-summary" class="docs-muted-sm"></p>
+
+        <div class="admin-actions">
+          <button id="vis-clear-schedule" class="btn btn-sm" type="button">Clear schedule</button>
+          <button class="btn btn-sm primary" type="submit">Save visibility</button>
+        </div>
+      </form>
+
+      <!-- Pitch Deck Tab -->
+      <form id="section-form" class="admin-pane" data-pane="pitch" hidden>
+        <label class="admin-field">
+          <span>Section</span>
+          <select id="sec-select" class="docs-input"></select>
+        </label>
+
+        <label id="sec-slug-wrap" class="admin-field" hidden>
+          <span>New section slug</span>
+          <input id="sec-slug" class="docs-input" type="text" pattern="[a-z0-9][a-z0-9_-]{0,63}" placeholder="e.g. demo_notes" />
+        </label>
+
+        <label class="admin-field">
+          <span>Title</span>
+          <input id="sec-title" class="docs-input" type="text" maxlength="120" required />
+        </label>
+
+        <label class="admin-field">
+          <span>Subtitle</span>
+          <input id="sec-subtitle" class="docs-input" type="text" maxlength="240" />
+        </label>
+
+        <label class="admin-field">
+          <span>Body <small>(use blank lines for paragraphs, start lines with &bull; or - for bullets)</small></span>
+          <textarea id="sec-body" class="docs-input" rows="7" maxlength="8000" required></textarea>
+        </label>
+
+        <label class="admin-field">
+          <span>Sort order</span>
+          <input id="sec-order" class="docs-input" type="number" min="0" max="1000" />
+        </label>
+
+        <div class="admin-actions">
+          <button id="sec-reset-btn" class="btn btn-sm btn-ghost-danger" type="button">Reset defaults</button>
+          <button class="btn btn-sm primary" type="submit">Save section</button>
+        </div>
+      </form>
+
+      <!-- Team Tab -->
+      <div class="admin-pane" data-pane="team" hidden>
+        <form id="team-form" class="admin-team-form">
+          <input id="team-id" type="hidden" />
+          <div class="admin-avatar-row">
+            <div id="team-avatar-preview" class="team-avatar-preview" aria-hidden="true">?</div>
+            <div class="admin-avatar-controls">
+              <label class="btn btn-sm" for="team-avatar">Upload photo</label>
+              <input id="team-avatar" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden />
+              <label id="team-remove-avatar-wrap" class="admin-check-inline" hidden>
+                <input id="team-remove-avatar" type="checkbox" />
+                <span>Remove photo</span>
+              </label>
+              <small class="docs-muted-sm">Auto-cropped to 256&times;256 JPEG (&le;5&nbsp;MB).</small>
+            </div>
+          </div>
+
+          <label class="admin-field">
+            <span>Name</span>
+            <input id="team-name" class="docs-input" type="text" maxlength="100" required />
+          </label>
+
+          <label class="admin-field">
+            <span>Role</span>
+            <input id="team-role" class="docs-input" type="text" maxlength="100" required />
+          </label>
+
+          <label class="admin-field">
+            <span>Email (optional)</span>
+            <input id="team-email" class="docs-input" type="email" maxlength="200" />
+          </label>
+
+          <label class="admin-field">
+            <span>Bio (optional)</span>
+            <textarea id="team-bio" class="docs-input" rows="3" maxlength="600"></textarea>
+          </label>
+
+          <label class="admin-field">
+            <span>Sort order (optional)</span>
+            <input id="team-order" class="docs-input" type="number" min="0" max="1000" />
+          </label>
+
+          <div class="admin-actions">
+            <button id="team-cancel-edit" class="btn btn-sm" type="button" hidden>Cancel edit</button>
+            <button id="team-submit-btn" class="btn btn-sm primary" type="submit">Add member</button>
+          </div>
+        </form>
+
+        <div class="admin-team-list-wrap">
+          <h3>Current team</h3>
+          <ul id="admin-team-list" class="admin-team-list"></ul>
+        </div>
+      </div>
+    </div>
+  </aside>
 </body>
 </html>

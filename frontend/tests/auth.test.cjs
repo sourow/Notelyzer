@@ -159,7 +159,7 @@ test("failed logout stays on the workspace and offers a retry", async () => {
   assert.equal(h.nodes.get("auth-error").hidden, false);
 });
 
-function loginSandbox() {
+function loginSandbox(search = "") {
   const ids = [
     "login-form", "register-form", "login-email", "login-password",
     "register-email", "register-password", "auth-error",
@@ -171,8 +171,9 @@ function loginSandbox() {
     register: async () => { throw new Error("Registration failed"); },
   };
   const sandbox = vm.createContext({
+    URLSearchParams,
     document: { getElementById: id => nodes.get(id) || null },
-    window: { location: { replace: url => locations.push(url) } },
+    window: { location: { search, replace: url => locations.push(url) } },
     getCurrentUser: async () => null,
     login: (...args) => handlers.login(...args),
     register: (...args) => handlers.register(...args),
@@ -203,4 +204,16 @@ test("successful login and registration enter the workspace", async () => {
   await h.nodes.get("register-form").listeners.submit({ preventDefault() {} });
 
   assert.deepEqual(h.locations, ["/", "/"]);
+});
+
+test("login honors a safe relative next parameter and rejects external redirects", async () => {
+  const safe = loginSandbox("?next=%2Fdocs");
+  safe.handlers.login = async () => ({ id: "u1", email: "admin@example.com" });
+  await safe.nodes.get("login-form").listeners.submit({ preventDefault() {} });
+  assert.deepEqual(safe.locations, ["/docs"]);
+
+  const unsafe = loginSandbox("?next=%2F%2Fevil.example");
+  unsafe.handlers.login = async () => ({ id: "u1", email: "admin@example.com" });
+  await unsafe.nodes.get("login-form").listeners.submit({ preventDefault() {} });
+  assert.deepEqual(unsafe.locations, ["/"]);
 });
