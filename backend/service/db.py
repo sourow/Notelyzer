@@ -100,6 +100,45 @@ CREATE TABLE IF NOT EXISTS migration_sources (
     name TEXT PRIMARY KEY,
     completed_at REAL NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS docs_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    is_enabled INTEGER NOT NULL DEFAULT 1,
+    visible_from TEXT,
+    visible_until TEXT,
+    product_tagline TEXT NOT NULL DEFAULT '',
+    updated_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS docs_sections (
+    slug TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    subtitle TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    updated_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS docs_team (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
+    avatar_blob BLOB,
+    avatar_mime TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS docs_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_docs_events_created ON docs_events(created_at DESC);
 """
 _initialized: set[Path] = set()
 
@@ -140,6 +179,51 @@ def _upgrade_auth_schema(connection):
             turn_count INTEGER NOT NULL DEFAULT 0,
             updated_at REAL NOT NULL
         )"""
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS docs_settings (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            is_enabled INTEGER NOT NULL DEFAULT 1,
+            visible_from TEXT,
+            visible_until TEXT,
+            product_tagline TEXT NOT NULL DEFAULT '',
+            updated_at REAL NOT NULL
+        )"""
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS docs_sections (
+            slug TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            subtitle TEXT NOT NULL DEFAULT '',
+            body TEXT NOT NULL,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            updated_at REAL NOT NULL
+        )"""
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS docs_team (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            role TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            bio TEXT NOT NULL DEFAULT '',
+            avatar_blob BLOB,
+            avatar_mime TEXT,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        )"""
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS docs_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_type TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            created_at REAL NOT NULL
+        )"""
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_docs_events_created ON docs_events(created_at DESC)"
     )
 
     if not claim_migration(connection, "schema:document-ownership-v1"):

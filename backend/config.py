@@ -65,6 +65,8 @@ class Settings:
     MAX_UPLOAD_MB: int = int(_env("MAX_UPLOAD_MB", "50"))
     PRICE_IN_PER_M: float = float(_env("PRICE_IN_PER_M", "0.50"))
     PRICE_OUT_PER_M: float = float(_env("PRICE_OUT_PER_M", "3.00"))
+    DOCS_ADMIN_EMAIL: str = _env("DOCS_ADMIN_EMAIL", "")
+    DOCS_ENABLED_DEFAULT: bool = _env("DOCS_ENABLED_DEFAULT", "1").lower() in {"1", "true"}
 
 
 settings = Settings()
