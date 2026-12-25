@@ -1,4 +1,4 @@
-import { PassageLookup } from "./passage-lookup.js?v=20261225-sidebar";
+import { PassageLookup } from "./passage-lookup.js?v=20261225-continuous";
 
 // Each instance belongs to exactly one Live socket. Gemini's transcript frames
 // have no question ID, so overlapping answers are ineligible for attribution.

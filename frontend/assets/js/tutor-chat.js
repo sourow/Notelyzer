@@ -1,5 +1,5 @@
-import { viewer } from "./document-viewer.js?v=20261225-sidebar";
-import { renderMathIntoElement } from "./math.js?v=20261225-sidebar";
+import { viewer } from "./document-viewer.js?v=20261225-continuous";
+import { renderMathIntoElement } from "./math.js?v=20261225-continuous";
 
 const messages = document.getElementById("chat-messages");
 const input = document.getElementById("chat-input");
@@ -46,7 +46,7 @@ async function ask(question, selection = "", mark = null) {
     alert("Open a document and wait for the page to finish loading.");
     return;
   }
-  const label = ["Page " + viewer.currentPage, selection && "Selection", mark?.tool].filter(Boolean).join(" · ");
+  const label = ["Page " + (mark?.page || viewer.currentPage), selection && "Selection", mark?.tool].filter(Boolean).join(" · ");
   const delivered = await chat.sendQuestion(text, selection, mark);
   if (delivered) {
     lastUserText = text;

@@ -217,7 +217,7 @@ test("reader toolbar zoom buttons update readout and reset zoom", () => {
       getContext: () => ({ clearRect() {} }),
       contains: () => true,
       getBoundingClientRect() {
-        const scale = Number(element("page-container").style.transform?.match(/scale\((.*)\)/)?.[1] || 1);
+        const scale = Number((element("page-stack").style.transform || element("page-container").style.transform)?.match(/scale\((.*)\)/)?.[1] || 1);
         return { left: 0, top: 0, width: 300 * scale, height: 400 * scale };
       },
     });

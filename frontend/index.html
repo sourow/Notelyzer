@@ -8,9 +8,9 @@
   <link rel="stylesheet" href="vendor/pdfjs/pdf_viewer.css" />
   <!-- Vendored KaTeX 0.16.11 for offline-capable math rendering. -->
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="assets/css/style.css?v=20261225-sidebar" />
+  <link rel="stylesheet" href="assets/css/style.css?v=20261225-continuous" />
   <script defer src="vendor/katex/katex.min.js"></script>
-  <script type="module" src="assets/js/auth-bootstrap.js?v=20261225-sidebar"></script>
+  <script type="module" src="assets/js/auth-bootstrap.js?v=20261225-continuous"></script>
 </head>
 <body class="app-body">
   <header class="app-topbar toolbar">
@@ -86,20 +86,9 @@
 
     <section class="reader-pane" aria-label="Document reader">
       <div class="reader-toolbar">
-        <div class="tool-group page-nav" aria-label="Page navigation">
-          <button id="prev-page" class="btn btn-sm" type="button" disabled aria-label="Previous page">
-            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
-              <path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span class="btn-label">Prev</span>
-          </button>
-          <span id="page-label" class="page-label">&ndash; / &ndash;</span>
-          <button id="next-page" class="btn btn-sm" type="button" disabled aria-label="Next page">
-            <span class="btn-label">Next</span>
-            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
-              <path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
+        <div class="tool-group page-nav" aria-label="Current page">
+          <span class="page-nav-prefix">Page</span>
+          <span id="page-label" class="page-label" aria-live="polite">&ndash; / &ndash;</span>
         </div>
 
         <div id="tool-nav" class="tool-group tool-nav" aria-label="Annotation tools" hidden>
@@ -157,11 +146,13 @@
         </div>
 
         <div id="page-viewport" class="page-viewport" hidden>
-          <div id="page-container" class="page-container" hidden>
-            <canvas id="doc-canvas" class="doc-layer"></canvas>
-            <div id="text-layer" class="textLayer"></div>
-            <!-- Select mode passes clicks through the ink canvas to the text layer. -->
-            <canvas id="ink-canvas" class="ink-layer"></canvas>
+          <div id="page-stack" class="page-stack">
+            <div id="page-container" class="page-container" data-page="1" hidden>
+              <canvas id="doc-canvas" class="doc-layer"></canvas>
+              <div id="text-layer" class="textLayer"></div>
+              <!-- Select mode passes clicks through the ink canvas to the text layer. -->
+              <canvas id="ink-canvas" class="ink-layer"></canvas>
+            </div>
           </div>
         </div>
       </div>

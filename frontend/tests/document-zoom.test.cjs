@@ -12,18 +12,44 @@ function setup() {
       scrollLeft: 0, scrollTop: 0, clientHeight: 500, listeners: {},
       addEventListener(name, fn) { this.listeners[name] = fn; },
       getContext: () => ({ clearRect() {} }),
-      contains: node => ["page-container", "doc-canvas", "ink-canvas", "text-layer"].includes(node?.id),
+      contains: node => ["page-stack", "page-container", "doc-canvas", "ink-canvas", "text-layer"].includes(node?.id),
       getBoundingClientRect() {
-        const scale = Number(element("page-container").style.transform?.match(/scale\((.*)\)/)?.[1] || 1);
+        const scale = Number((element("page-stack").style.transform || element("page-container").style.transform)?.match(/scale\((.*)\)/)?.[1] || 1);
         return { left: 10 - element("workspace").scrollLeft, top: 20 - element("workspace").scrollTop, width: 300 * scale, height: 400 * scale };
       },
+      classList: { add() {}, remove() {}, toggle() {} },
+      replaceChildren() {},
+      append(...nodes) { this.children = (this.children || []).concat(nodes); },
+      remove() { this.removed = true; },
+      dataset: {},
+      setAttribute() {},
       id,
     });
     return elements.get(id);
   }
   const sandbox = vm.createContext({
-    document: { getElementById: element }, window: { getSelection: () => null },
-    Node: { TEXT_NODE: 3 }, setTimeout: () => 1, clearTimeout() {},
+    document: {
+      getElementById: element,
+      createElement(tag) {
+        return {
+          tag,
+          className: "",
+          style: { setProperty() {} },
+          width: 0,
+          height: 0,
+          dataset: {},
+          classList: { add() {}, remove() {}, toggle() {} },
+          addEventListener() {},
+          append(...nodes) { this.children = (this.children || []).concat(nodes); },
+          replaceChildren() {},
+          remove() { this.removed = true; },
+          setAttribute() {},
+          getContext: () => ({ clearRect() {}, drawImage() {} }),
+        };
+      },
+    },
+    window: { getSelection: () => null },
+    Node: { TEXT_NODE: 3 }, setTimeout: () => 1, clearTimeout() {}, Date,
   });
   const source = fs.readFileSync(path.join(__dirname, "../assets/js/document-viewer.js"), "utf8")
     .replace(/^import .*;\r?\n/gm, "")
@@ -108,4 +134,69 @@ test("image zoom redraws up to native resolution without inventing extra pixels"
   const h = setup();
   h.run("window.devicePixelRatio = 3; zoom = 4");
   assert.equal(h.run("renderRatio(300, 400, { naturalWidth: 1200, naturalHeight: 1600 })"), 4);
+});
+
+test("continuous stack reserves 20px gaps, evicts pages outside active ±2 window, and jumps via setPage", async () => {
+  const h = setup();
+  const pageEvents = [];
+  const redrawn = [];
+  h.run("viewer.onPageChanged((p, meta) => globalThis._events.push({ p, reason: meta?.reason }))");
+  h.run("viewer.onPageCanvasRedrawn(p => globalThis._redrawn.push(p))");
+  h.run("globalThis._events = []; globalThis._redrawn = [];");
+
+  // Inject a mock 6-page PDF.js document into the sandbox.
+  h.run(`
+    globalThis.pdfjsLib = {
+      getDocument() {
+        return {
+          promise: Promise.resolve({
+            destroy: () => Promise.resolve(),
+            getPage: async (n) => ({
+              getViewport: ({ scale }) => ({ width: 300 * scale, height: 400 * scale, scale }),
+              render: () => ({ promise: Promise.resolve() }),
+              streamTextContent: () => ({}),
+              cleanup() {},
+            }),
+          }),
+          destroy: () => Promise.resolve(),
+        };
+      },
+      TextLayer: class { async render() {} cancel() {} },
+    };
+  `);
+
+  await h.run(`viewer.openDocument({
+    document_id: "abcdef123456",
+    filename: "multi.pdf",
+    doc_type: "pdf",
+    page_count: 6,
+    pages: [1,2,3,4,5,6].map(p => ({ page: p, text: "Page " + p, has_text: true })),
+  })`);
+
+  // Flush background window renders for pages 2..3.
+  await new Promise(resolve => setImmediate(resolve));
+
+  const stackH = parseFloat(h.element("page-stack").style.height);
+  const slot1H = h.run("slots.get(1).height");
+  assert.equal(stackH, slot1H * 6 + 5 * 20, "stack height must include 20px gaps");
+  assert.equal(h.run("slots.get(1).rendered"), true);
+  assert.equal(h.run("slots.get(2).rendered"), true);
+  assert.equal(h.run("slots.get(3).rendered"), true);
+  assert.equal(h.run("slots.get(6).rendered"), false, "distant page 6 must stay lazy");
+
+  // Jump to page 6 via citation setPage(6): scrolls stack, renders 6, and evicts pages 1..3.
+  await h.run("viewer.setPage(6)");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.run("viewer.currentPage"), 6);
+  assert.equal(h.element("page-label").textContent, "6 / 6");
+  assert.equal(h.run("slots.get(6).rendered"), true);
+  assert.equal(h.run("slots.get(1).rendered"), false, "page 1 evicted outside active ±2 window");
+  assert.equal(h.run("slots.get(1).canvas.width"), 0, "evicted canvas backing memory freed");
+  assert.ok(h.element("workspace").scrollTop > 0, "setPage scrolled workspace to target slot");
+
+  const events = h.run("globalThis._events");
+  assert.equal(events[0].reason, "reset");
+  assert.equal(events[1].reason, "open");
+  assert.equal(events.at(-1).reason, "jump");
+  assert.equal(events.at(-1).p, 6);
 });

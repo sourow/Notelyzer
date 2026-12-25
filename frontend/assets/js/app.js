@@ -1,11 +1,11 @@
 /** Coordinate uploads, study sessions sidebar, deletion, memory, and restoration with the viewer and tutor. */
 
-import { deleteDocument, getCurrentDocument, getDocument, getDocumentTurns, listDocuments, upload } from "./api.js?v=20261225-sidebar";
-import { viewer } from "./document-viewer.js?v=20261225-sidebar";
-import { chat } from "./tutor-chat.js?v=20261225-sidebar";
-import { watcherDocumentOpened } from "./watcher.js?v=20261225-sidebar";
-import { closeDocumentSession } from "./voice-controls.js?v=20261225-sidebar";
-import { memoryClient } from "./memory-client.js?v=20261225-sidebar";
+import { deleteDocument, getCurrentDocument, getDocument, getDocumentTurns, listDocuments, upload } from "./api.js?v=20261225-continuous";
+import { viewer } from "./document-viewer.js?v=20261225-continuous";
+import { chat } from "./tutor-chat.js?v=20261225-continuous";
+import { watcherDocumentOpened } from "./watcher.js?v=20261225-continuous";
+import { closeDocumentSession } from "./voice-controls.js?v=20261225-continuous";
+import { memoryClient } from "./memory-client.js?v=20261225-continuous";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
 const SIDEBAR_STORAGE_KEY = "notelyzer:sidebar-collapsed";

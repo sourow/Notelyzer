@@ -69,12 +69,20 @@ async function until(check, description) {
 }
 const assert = (ok, message) => { if (!ok) throw Error(message); };
 
+async function scrollToPage(page) {
+  const workspace = document.getElementById("workspace");
+  const slot = document.querySelector(`.page-container[data-page="${page}"]`);
+  assert(slot, "Missing page slot for PDF page " + page);
+  workspace.scrollTop = slot.offsetTop;
+  workspace.dispatchEvent(new Event("scroll"));
+  await until(() => document.getElementById("page-label").textContent.startsWith(page + " / "),
+    "scroll to PDF page " + page);
+}
+
 async function checkHybrid(id) {
   const rule = "The distributive property multiplies each term inside brackets.";
-  for (let page = 2; page <= 6; page++) {
-    id("next-page").click();
-    await until(() => id("page-label").textContent === page + " / 6", "navigate to PDF page " + page);
-  }
+  await scrollToPage(6);
+  assert(id("page-label").textContent === "6 / 6", "navigate to PDF page 6");
   async function ask(text) {
     const completed = () => sent.filter(m => m.clientContent?.turnComplete);
     const count = completed().length;
@@ -118,8 +126,8 @@ async function checkHybrid(id) {
   assert(id("page-label").textContent === "6 / 6", "Citation changed the student's page");
 
   const stale = await ask("Where did we learn that?");
-  id("prev-page").click();
-  await until(() => id("page-label").textContent === "5 / 6", "invalidate original page");
+  await scrollToPage(5);
+  assert(id("page-label").textContent === "5 / 6", "invalidate original page");
   requestSource("call_stale", stale);
   await until(() => responses("call_stale").length === 1, "stale call did not settle");
   assert(lookups.length === 1 && responses("call_stale")[0].response.output.status === "context_changed",
@@ -178,7 +186,7 @@ window.addEventListener("load", async () => {
     await until(() => id("chat-messages").textContent.includes("Spoken answer"), "transcript");
     socket.emit({ serverContent: { interrupted: true, turnComplete: true } });
     assert(stops === 1, "Interrupted audio still playing");
-    id("next-page").click();
+    await scrollToPage(2);
     await until(() => matches("page 2 of 2"), "page context");
     const audioCount = () => sent.filter(m => m.realtimeInput).length;
     const before = audioCount();

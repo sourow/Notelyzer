@@ -639,8 +639,14 @@ textarea:focus-visible {
   gap: 0.3rem;
 }
 
+.page-nav-prefix {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
 .page-label {
-  min-width: 56px;
+  min-width: 50px;
   text-align: center;
   font-size: 0.82rem;
   font-weight: 600;
@@ -739,13 +745,26 @@ textarea:focus-visible {
   margin-inline: auto;
 }
 
-.page-container {
+.page-stack {
+  position: relative;
   transform-origin: top left;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.page-container {
   position: relative;
   background: #fff;
   box-shadow: var(--shadow-md);
   border-radius: 2px;
-  align-self: flex-start;
+  flex: none;
+}
+
+.page-container.is-placeholder {
+  background: var(--bg-elevated);
+  opacity: 0.72;
 }
 
 .doc-layer {

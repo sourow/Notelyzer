@@ -1,10 +1,10 @@
-import { LiveSession } from "./live-session.js?v=20261225-sidebar";
-import { viewer } from "./document-viewer.js?v=20261225-sidebar";
-import { watcher } from "./watcher.js?v=20261225-sidebar";
-import { chat } from "./tutor-chat.js?v=20261225-sidebar";
-import { EvidenceSession } from "./evidence-session.js?v=20261225-sidebar";
-import { memoryClient } from "./memory-client.js?v=20261225-sidebar";
-import { saveDocumentExchange } from "./api.js?v=20261225-sidebar";
+import { LiveSession } from "./live-session.js?v=20261225-continuous";
+import { viewer } from "./document-viewer.js?v=20261225-continuous";
+import { watcher } from "./watcher.js?v=20261225-continuous";
+import { chat } from "./tutor-chat.js?v=20261225-continuous";
+import { EvidenceSession } from "./evidence-session.js?v=20261225-continuous";
+import { memoryClient } from "./memory-client.js?v=20261225-continuous";
+import { saveDocumentExchange } from "./api.js?v=20261225-continuous";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
 chat.onExchangeComplete = (userText, assistantText, page) => {
@@ -24,6 +24,7 @@ const evidenceExplainBtn = document.getElementById("evidence-explain-btn");
 const evidenceClearBtn = document.getElementById("evidence-clear-btn");
 const connectionPill = document.getElementById("call-connection");
 const connectionLabel = document.getElementById("call-connection-label");
+const SCROLL_SYNC_DEBOUNCE_MS = 450;
 const fullPage = { x0: 0, y0: 0, x1: 1, y1: 1 };
 let session = null;
 let micRequested = false;
@@ -31,11 +32,19 @@ let micListening = false;
 let connecting = false;
 let dismissedMarkKey = "";
 let selectionTimer;
+let pageShareTimer = null;
+let pageSharePending = false;
 let lastSelection = "";
 let pageVersion = 0;
 let evidence = null;
 let revision = 0;
 let observedSelection = "";
+
+function clearPendingPageShare() {
+  clearTimeout(pageShareTimer);
+  pageShareTimer = null;
+  pageSharePending = false;
+}
 
 function emitError(message) {
   if (!message) return;
@@ -75,7 +84,8 @@ function renderCapabilities(call) {
 
 function markKey(mark) {
   if (!mark) return "";
-  return [mark.tool, mark.bounds.x0, mark.bounds.y0, mark.bounds.x1, mark.bounds.y1].join(":");
+  const pageNum = mark.page || viewer.currentPage;
+  return [pageNum, mark.tool, mark.bounds.x0, mark.bounds.y0, mark.bounds.x1, mark.bounds.y1].join(":");
 }
 
 function updateEvidencePreview() {
@@ -100,7 +110,8 @@ function updateEvidencePreview() {
     evidencePreview.hidden = true;
     return;
   }
-  evidencePreviewText.textContent = `Context · p.${viewer.currentPage}: ${parts.join(" · ")}`;
+  const pageNum = mark?.page || viewer.currentPage;
+  evidencePreviewText.textContent = `Context · p.${pageNum}: ${parts.join(" · ")}`;
   evidencePreview.hidden = false;
 }
 
@@ -137,9 +148,10 @@ function shareSelection() {
 }
 
 function markParts(mark) {
+  const targetPage = mark.page || viewer.currentPage;
   return [
-    { text: "Current " + mark.tool + " mark on page " + viewer.currentPage + ". Text under mark: " + mark.text },
-    watcher.imageForBounds(mark.bounds),
+    { text: "Current " + mark.tool + " mark on page " + targetPage + ". Text under mark: " + mark.text },
+    watcher.imageForBounds(mark.bounds, targetPage),
   ];
 }
 
@@ -154,7 +166,7 @@ function pageParts(targetSelection = "", targetMark = null, targetParts = []) {
   parts.push(
     { text: "Current PDF workspace, page " + viewer.currentPage + " of " + viewer.pageCount +
       ". This replaces the previous page, mark and selection.\n" + viewer.pageContext },
-    watcher.imageForBounds(fullPage),
+    watcher.imageForBounds(fullPage, viewer.currentPage),
   );
   const { selection, mark } = watcher.contextSnapshot();
   let sameMark = false;
@@ -178,6 +190,7 @@ function pageParts(targetSelection = "", targetMark = null, targetParts = []) {
 }
 
 function sharePage() {
+  clearPendingPageShare();
   if (!session?.connected || !viewer.pageReady) return;
   session.sendParts(pageParts());
   if (session.stream) evidence?.prepareVoice();
@@ -225,14 +238,25 @@ watcher.onMarkChanged = mark => {
   if (session.stream) evidence?.prepareVoice();
 };
 
-viewer.onPageChanged(() => {
+viewer.onPageChanged((nextPage, meta) => {
+  clearPendingPageShare();
   invalidateEvidence();
   dismissedMarkKey = "";
   pageVersion++;
   lastSelection = "";
   mic.disabled = !viewer.pageReady;
   updateEvidencePreview();
-  sharePage();
+  if (!session?.connected || !viewer.pageReady) return;
+  if (meta?.reason === "scroll") {
+    pageSharePending = true;
+    pageShareTimer = setTimeout(() => {
+      pageShareTimer = null;
+      pageSharePending = false;
+      sharePage();
+    }, SCROLL_SYNC_DEBOUNCE_MS);
+  } else {
+    sharePage();
+  }
 });
 
 function getSession(questionStart = false) {
@@ -254,6 +278,7 @@ function getSession(questionStart = false) {
     micListening = false;
     connecting = false;
     clearTimeout(selectionTimer);
+    clearPendingPageShare();
     lastSelection = "";
     chat.finishAnswer();
     renderCapabilities(null);
@@ -324,6 +349,8 @@ chat.sendQuestion = async (question, selection, mark) => {
     selection: viewer.getSelection(),
   };
   const opensSocket = !session;
+  const flushPendingPage = pageSharePending;
+  const syncPage = opensSocket || flushPendingPage;
   let call;
   try {
     call = getSession(true);
@@ -331,11 +358,12 @@ chat.sendQuestion = async (question, selection, mark) => {
     await call.ready;
     if (call !== session || !viewer.pageReady) return false;
     if (pageVersion !== version) {
-      if (opensSocket) sharePage();
+      if (syncPage) sharePage();
       return false;
     }
-    const parts = opensSocket ? pageParts(selection, mark, target) : target;
-    if (!opensSocket && selection) parts.push({ text: "Selected passage: " + selection });
+    if (flushPendingPage) clearPendingPageShare();
+    const parts = syncPage ? pageParts(selection, mark, target) : target;
+    if (!syncPage && selection) parts.push({ text: "Selected passage: " + selection });
     const ref = evidence?.typed(question, frozenContext);
     if (ref) parts.push({ text: "Workspace context_ref: " + ref +
       ". If citing a tool result, identify its PDF page number." });
@@ -352,6 +380,7 @@ chat.sendQuestion = async (question, selection, mark) => {
 
 export function closeDocumentSession() {
   pageVersion++;
+  clearPendingPageShare();
   session?.close();
   mic.disabled = true;
   renderCapabilities(null);

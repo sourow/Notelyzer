@@ -87,3 +87,100 @@ for (const evidence of [false, true]) {
     assert.equal(session.sendToolResponse("id1", "find_supporting_passage", output), false);
   });
 }
+
+test("voice-controls debounces scroll sync by 450ms, flushes atomically on fast question, and sends jump immediately", async () => {
+  const sentParts = [];
+  const timers = new Map();
+  let nextTimerId = 1;
+  const elements = new Map();
+  function element(id) {
+    if (!elements.has(id)) elements.set(id, {
+      textContent: "",
+      listeners: {},
+      classList: { toggle() {} },
+      addEventListener(name, fn) { this.listeners[name] = fn; },
+      setAttribute() {},
+    });
+    return elements.get(id);
+  }
+  let onPageChangedCb = null;
+  let currentPage = 1;
+  class LiveSession {
+    constructor(onContent, onClose) {
+      this.onClose = onClose;
+      this.connected = true;
+      this.ready = Promise.resolve();
+    }
+    sendParts(parts, turnComplete = false) {
+      sentParts.push({ parts, turnComplete });
+    }
+    stopPlayback() {}
+    close(reason = "") { this.connected = false; this.onClose(reason); }
+  }
+  const chatObj = { finishAnswer() {}, receive() {} };
+  const sandbox = vm.createContext({
+    LiveSession,
+    document: { getElementById: element, addEventListener() {} },
+    window: { addEventListener() {} },
+    setTimeout(fn, ms) {
+      const id = nextTimerId++;
+      timers.set(id, { fn, ms });
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); },
+    viewer: {
+      pageReady: true,
+      pageCount: 6,
+      get currentPage() { return currentPage; },
+      get pageContext() { return "Page " + currentPage + " text"; },
+      onPageChanged(cb) { onPageChangedCb = cb; },
+      getSelection: () => "",
+    },
+    watcher: {
+      imageForBounds: (_b, p) => ({ inlineData: { mimeType: "image/jpeg", data: "page-" + p } }),
+      contextSnapshot: () => ({ selection: "", mark: null }),
+    },
+    chat: chatObj,
+  });
+  vm.runInContext(
+    source("voice-controls.js").replace(/^import .*;\r?\n/gm, "").replace("export function", "function"),
+    sandbox,
+  );
+
+  // Open socket via first question on page 1.
+  assert.equal(await chatObj.sendQuestion("Question on page 1", "", null), true);
+  assert.equal(sentParts.length, 1);
+
+  // Fast scroll across pages 2 -> 3 -> 4 must NOT send intermediate images immediately.
+  currentPage = 2; onPageChangedCb(2, { reason: "scroll" });
+  currentPage = 3; onPageChangedCb(3, { reason: "scroll" });
+  currentPage = 4; onPageChangedCb(4, { reason: "scroll" });
+  assert.equal(sentParts.length, 1, "scroll must debounce page image sync");
+  assert.equal(timers.size, 1);
+  const [[timerId, timerEntry]] = [...timers.entries()];
+  assert.equal(timerEntry.ms, 450);
+
+  // Asking a question BEFORE 450ms expires must atomically include page 4 image/text and cancel timer.
+  assert.equal(await chatObj.sendQuestion("Explain page 4", "", null), true);
+  assert.equal(timers.size, 0, "pending scroll debounce timer must be cancelled after atomic flush");
+  assert.equal(sentParts.length, 2);
+  const flushedText = sentParts[1].parts.map(p => p.text || "").join("\n");
+  assert.ok(flushedText.includes("page 4 of 6"), "question must carry new page 4 context");
+  assert.ok(sentParts[1].parts.some(p => p.inlineData?.data === "page-4"));
+
+  // Scrolling to page 5 and letting the 450ms timer fire sends exactly one silent update.
+  currentPage = 5; onPageChangedCb(5, { reason: "scroll" });
+  assert.equal(sentParts.length, 2);
+  const [[t5Id, t5]] = [...timers.entries()];
+  timers.delete(t5Id);
+  t5.fn();
+  assert.equal(sentParts.length, 3);
+  assert.equal(sentParts[2].turnComplete, false);
+  assert.ok(sentParts[2].parts.some(p => p.inlineData?.data === "page-5"));
+
+  // Citation jump to page 2 sends immediately without debouncing.
+  currentPage = 2; onPageChangedCb(2, { reason: "jump" });
+  assert.equal(timers.size, 0);
+  assert.equal(sentParts.length, 4);
+  assert.ok(sentParts[3].parts.some(p => p.inlineData?.data === "page-2"));
+});

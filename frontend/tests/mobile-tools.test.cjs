@@ -30,7 +30,11 @@ function harness(module) {
   }
   let selected = "Mobile PDF selection";
   const viewer = {
-    pageReady: true, currentPage: 1, onZoomChanged() {}, onPageChanged(fn) { this.pageChanged = fn; },
+    pageReady: true, currentPage: 1,
+    onZoomChanged() {},
+    onPageChanged(fn) { this.pageChanged = fn; },
+    onPageSlotCreated(fn) { this.slotCreated = fn; },
+    onPageCanvasRedrawn(fn) { this.canvasRedrawn = fn; },
     getSelection: () => selected,
   };
   const document = {
@@ -66,9 +70,9 @@ for (const tool of ["pen", "highlighter"]) {
       assert.equal(h.captures.has(1), true);
       h.event("pointermove", { pointerType, clientX: 100 });
       h.event("pointerup", { pointerType, clientX: 160 });
-      assert.equal(h.run("strokes.length"), 1);
-      assert.equal(h.run("strokes[0].points.length"), 3);
-      assert.equal(h.run("strokes[0].bounds.x1"), 0.5);
+      assert.equal(h.run("pageStates.get(1).strokes.length"), 1);
+      assert.equal(h.run("pageStates.get(1).strokes[0].points.length"), 3);
+      assert.equal(h.run("pageStates.get(1).strokes[0].bounds.x1"), 0.5);
       assert.equal(h.captures.size, 0);
     });
   }
@@ -84,7 +88,7 @@ test("a second finger cannot alter or finish the active stroke", () => {
   assert.equal(h.run("active.pointerId"), 1);
   assert.equal(h.run("active.points.length"), 1);
   h.event("pointerup", { clientX: 100 });
-  assert.equal(h.run("strokes.length"), 1);
+  assert.equal(h.run("pageStates.get(1).strokes.length"), 1);
 });
 
 for (const type of ["pointercancel", "lostpointercapture"]) {
@@ -95,11 +99,11 @@ for (const type of ["pointercancel", "lostpointercapture"]) {
     h.event("pointermove", { clientX: 100 });
     h.event(type);
     assert.equal(h.run("active"), null);
-    assert.equal(h.run("strokes.length"), 0);
+    assert.equal(h.run("pageStates.get(1).strokes.length"), 0);
     assert.equal(h.captures.size, 0);
     h.event("pointerdown");
     h.event("pointerup", { clientX: 100 });
-    assert.equal(h.run("strokes.length"), 1);
+    assert.equal(h.run("pageStates.get(1).strokes.length"), 1);
   });
 }
 
@@ -122,18 +126,58 @@ test("stationary taps and right clicks do not store strokes", () => {
   assert.equal(h.run("active"), null);
   h.event("pointerdown");
   h.event("pointerup");
-  assert.equal(h.run("strokes.length"), 0);
+  assert.equal(h.run("pageStates.get(1).strokes.length"), 0);
 });
 
-test("page changes release active input and reset ink", () => {
+test("scrolling preserves per-page ink and redraws on lazy re-entry, while document reset clears all ink", () => {
   const h = harness("watcher.js");
   h.run('watcher.setTool("pen")');
-  h.event("pointerdown");
-  h.event("pointermove", { clientX: 100 });
-  h.viewer.pageChanged();
+  // Finish a stroke on page 1.
+  h.event("pointerdown", { clientX: 40, clientY: 60 });
+  h.event("pointerup", { clientX: 140, clientY: 60 });
+  assert.equal(h.run("pageStates.get(1).strokes.length"), 1);
+
+  // Start an unfinished stroke, then scroll to page 2 -> unfinished stroke cancels, finished ink persists!
+  h.event("pointerdown", { clientX: 50, clientY: 80 });
+  h.event("pointermove", { clientX: 100, clientY: 80 });
+  h.viewer.currentPage = 2;
+  h.viewer.pageChanged(2, { reason: "scroll" });
   assert.equal(h.run("active"), null);
   assert.equal(h.captures.size, 0);
-  assert.equal(h.run("strokes.length"), 0);
+  assert.equal(h.run("pageStates.get(1).strokes.length"), 1, "scrolling must not erase page 1 ink");
+
+  // Lazy re-entry of page 1 redraws persisted strokes.
+  const beforeStrokeCalls = h.strokes.length;
+  h.viewer.canvasRedrawn(1, { container: h.element("page-container"), inkCanvas: h.element("ink-canvas") });
+  assert.ok(h.strokes.length > beforeStrokeCalls, "persisted page 1 stroke must redraw on re-entry");
+
+  // Opening a new document (reset without closeDocument) must wipe all ink to prevent cross-document bleed.
+  h.viewer.pageChanged(0, { reason: "reset" });
+  assert.equal(h.run("pageStates.get(1).strokes.length"), 0);
+});
+
+test("drawing on visible neighbor page 2 while currentPage is 1 surfaces page 2 mark in contextSnapshot", () => {
+  const h = harness("watcher.js");
+  const page2Ink = h.element("ink-canvas-2");
+  const page2Container = h.element("page-container-2");
+  page2Container.querySelectorAll = () => [];
+  page2Ink.parentElement = page2Container;
+  h.viewer.slotCreated(2, { container: page2Container, inkCanvas: page2Ink });
+
+  h.run('watcher.setTool("pen")');
+  assert.equal(page2Ink.style.pointerEvents, "auto");
+  h.viewer.currentPage = 1;
+
+  // Draw on page 2 while viewer.currentPage is still 1.
+  const down = { pointerId: 9, pointerType: "pen", isPrimary: true, button: 0, clientX: 40, clientY: 60, preventDefault() {} };
+  const up = { pointerId: 9, pointerType: "pen", isPrimary: true, button: 0, clientX: 160, clientY: 60, preventDefault() {} };
+  page2Ink.listeners.pointerdown(down);
+  page2Ink.listeners.pointerup(up);
+
+  const snap = h.run("watcher.contextSnapshot()");
+  assert.ok(snap.mark, "expected active mark from visible page 2");
+  assert.equal(snap.mark.page, 2);
+  assert.equal(snap.mark.tool, "pen");
 });
 
 test("Explain selection preserves selection on touch/pen/mouse pointerdown", () => {
