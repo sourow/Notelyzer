@@ -213,3 +213,61 @@ test("rapid session switch flushes A with keepalive, isolates late responses, an
   assert.equal(await client.flush(), true);
   assert.equal(client.getSummary(), "Topics: Doc B updated");
 });
+
+test("flush requeues batch with notice on skipped or HTTP failure, and drops batch on no_update", async () => {
+  let mode = "skipped";
+  const MemoryClient = loadMemoryClient(async (_url, opts = {}) => {
+    if ((opts.method || "GET") === "GET") {
+      return { ok: true, status: 200, json: async () => ({ summary: null, turn_count: 0, updated_at: null }) };
+    }
+    if (mode === "skipped") {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: k => (k.toLowerCase() === "x-memory-status" ? "skipped" : null) },
+        json: async () => ({ summary: null, turn_count: 0, updated_at: null }),
+      };
+    }
+    if (mode === "error") {
+      return { ok: false, status: 500, headers: { get: () => null }, json: async () => ({}) };
+    }
+    if (mode === "no_update") {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: k => (k.toLowerCase() === "x-memory-status" ? "no_update" : null) },
+        json: async () => ({ summary: null, turn_count: 0, updated_at: null }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: k => (k.toLowerCase() === "x-memory-status" ? "saved" : null) },
+      json: async () => ({ summary: "Topics: FET (page 1)\nStruggles: None\nResolved: Load line\nNext: None", turn_count: 2, updated_at: 1700000500 }),
+    };
+  });
+
+  const client = new MemoryClient(5);
+  await client.openDocument("doc-retry");
+  client.recordExchange("Explain mark", "AC load line", 1);
+
+  assert.equal(await client.flush(), false);
+  assert.equal(client.getSnapshot().pendingExchanges, 1, "skipped batch must stay queued for retry");
+  assert.ok(client.getSnapshot().lastNotice.includes("Update now"));
+
+  mode = "error";
+  assert.equal(await client.flush(), false);
+  assert.equal(client.getSnapshot().pendingExchanges, 1, "HTTP 500 batch must stay queued for retry");
+
+  mode = "saved";
+  assert.equal(await client.flush(), true);
+  assert.equal(client.getSnapshot().pendingExchanges, 0);
+  assert.equal(client.getSnapshot().lastNotice, "");
+  assert.ok(client.getSummary().includes("FET"));
+
+  mode = "no_update";
+  client.recordExchange("Thanks", "You are welcome", 1);
+  assert.equal(await client.flush(), true);
+  assert.equal(client.getSnapshot().pendingExchanges, 0, "no_update must not keep retrying chitchat");
+  assert.ok(client.getSnapshot().lastNotice.includes("No new study points"));
+});

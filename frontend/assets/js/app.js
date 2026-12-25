@@ -1,11 +1,11 @@
 /** Coordinate uploads, study sessions sidebar, deletion, memory, and restoration with the viewer and tutor. */
 
-import { deleteDocument, getCurrentDocument, getDocument, getDocumentTurns, listDocuments, upload } from "./api.js?v=20261225-continuous";
-import { viewer } from "./document-viewer.js?v=20261225-continuous";
-import { chat } from "./tutor-chat.js?v=20261225-continuous";
-import { watcherDocumentOpened } from "./watcher.js?v=20261225-continuous";
-import { closeDocumentSession } from "./voice-controls.js?v=20261225-continuous";
-import { memoryClient } from "./memory-client.js?v=20261225-continuous";
+import { deleteDocument, getCurrentDocument, getDocument, getDocumentTurns, listDocuments, upload } from "./api.js?v=20261226-memoryfix";
+import { viewer } from "./document-viewer.js?v=20261226-memoryfix";
+import { chat } from "./tutor-chat.js?v=20261226-memoryfix";
+import { watcherDocumentOpened } from "./watcher.js?v=20261226-memoryfix";
+import { closeDocumentSession } from "./voice-controls.js?v=20261226-memoryfix";
+import { memoryClient } from "./memory-client.js?v=20261226-memoryfix";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
 const SIDEBAR_STORAGE_KEY = "notelyzer:sidebar-collapsed";
@@ -337,6 +337,7 @@ function renderMemory(snapshot) {
     });
     metaParts.push(`updated ${timeLabel}`);
   }
+  if (snapshot.summary && snapshot.lastNotice) metaParts.push(snapshot.lastNotice);
   if (memoryMeta) memoryMeta.textContent = metaParts.join(" · ");
 
   if (memoryFlushBtn) {
@@ -350,9 +351,11 @@ function renderMemory(snapshot) {
   if (!snapshot.summary) {
     const empty = document.createElement("p");
     empty.className = "memory-empty";
-    empty.textContent = snapshot.pendingExchanges > 0
-      ? `Updates automatically every ${snapshot.everyTurns} completed chats (${snapshot.pendingExchanges} queued).`
-      : "No rolling summary saved yet for this document.";
+    empty.textContent = snapshot.lastNotice
+      ? snapshot.lastNotice
+      : snapshot.pendingExchanges > 0
+        ? `Updates automatically every ${snapshot.everyTurns} completed chats (${snapshot.pendingExchanges} queued).`
+        : "No rolling summary saved yet for this document.";
     memoryBody.replaceChildren(empty);
     return;
   }

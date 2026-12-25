@@ -1,10 +1,10 @@
-import { LiveSession } from "./live-session.js?v=20261225-continuous";
-import { viewer } from "./document-viewer.js?v=20261225-continuous";
-import { watcher } from "./watcher.js?v=20261225-continuous";
-import { chat } from "./tutor-chat.js?v=20261225-continuous";
-import { EvidenceSession } from "./evidence-session.js?v=20261225-continuous";
-import { memoryClient } from "./memory-client.js?v=20261225-continuous";
-import { saveDocumentExchange } from "./api.js?v=20261225-continuous";
+import { LiveSession } from "./live-session.js?v=20261226-memoryfix";
+import { viewer } from "./document-viewer.js?v=20261226-memoryfix";
+import { watcher } from "./watcher.js?v=20261226-memoryfix";
+import { chat } from "./tutor-chat.js?v=20261226-memoryfix";
+import { EvidenceSession } from "./evidence-session.js?v=20261226-memoryfix";
+import { memoryClient } from "./memory-client.js?v=20261226-memoryfix";
+import { saveDocumentExchange } from "./api.js?v=20261226-memoryfix";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
 chat.onExchangeComplete = (userText, assistantText, page) => {

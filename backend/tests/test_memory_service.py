@@ -41,6 +41,38 @@ def test_validate_memory_output_enforces_four_lines_noop_and_length():
     assert memory_service.validate_memory_output(too_long, max_chars=800) is None
 
 
+def test_validate_memory_output_merges_duplicate_headings_and_strips_markdown():
+    # Exact pattern emitted by Round 4 on multi-page 5-chat FET batches.
+    five_line_dup = (
+        "Topics: AC load line (page 1), Rgs (page 4)\n"
+        "Struggles: None\n"
+        "Resolved: The AC load line draws the DC load line from the equation\n"
+        "Resolved: Rgs is the very high leakage resistance at the gate-source junction\n"
+        "Next: None"
+    )
+    assert memory_service.validate_memory_output(five_line_dup) == (
+        "Topics: AC load line (page 1), Rgs (page 4)\n"
+        "Struggles: None\n"
+        "Resolved: The AC load line draws the DC load line from the equation; "
+        "Rgs is the very high leakage resistance at the gate-source junction\n"
+        "Next: None"
+    )
+
+    markdown_styled = (
+        "- **Topics:** Osmosis (page 3)\n"
+        "- **Struggles:** None\n"
+        "- **Struggles:** Solute direction\n"
+        "- **Resolved:** Water moves toward higher solute concentration\n"
+        "- **Next:** None"
+    )
+    assert memory_service.validate_memory_output(markdown_styled) == (
+        "Topics: Osmosis (page 3)\n"
+        "Struggles: Solute direction\n"
+        "Resolved: Water moves toward higher solute concentration\n"
+        "Next: None"
+    )
+
+
 def test_summarize_calls_loopback_ollama_with_exact_prompt(monkeypatch):
     monkeypatch.setattr(term_helper.settings, "OLLAMA_BASE_URL", "http://127.0.0.1:11434")
     monkeypatch.setattr(memory_service.settings, "OLLAMA_MODEL", "study-evidence:latest")

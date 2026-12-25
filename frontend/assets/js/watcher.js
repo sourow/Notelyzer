@@ -2,8 +2,8 @@
  *  Live context includes the composite crop for the exact marked page and any
  *  intersecting PDF text. Scanned pages supply the crop alone. */
 
-import { viewer } from "./document-viewer.js?v=20261225-continuous";
-import { chat } from "./tutor-chat.js?v=20261225-continuous";
+import { viewer } from "./document-viewer.js?v=20261226-memoryfix";
+import { chat } from "./tutor-chat.js?v=20261226-memoryfix";
 
 const inkCanvas = document.getElementById("ink-canvas");
 const inkCtx = inkCanvas.getContext("2d");

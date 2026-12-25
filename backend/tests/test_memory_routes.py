@@ -101,6 +101,7 @@ def test_memory_roundtrip_noop_delete_and_document_cascade(real_clients, monkeyp
 
     first = client_a.post(url, json={"turns": turns})
     assert first.status_code == 200
+    assert first.headers.get("x-memory-status") == "saved"
     assert first.json()["summary"] == SUMMARY_1
     assert first.json()["turn_count"] == 2
     assert first.json()["updated_at"] is not None
@@ -108,15 +109,18 @@ def test_memory_roundtrip_noop_delete_and_document_cascade(real_clients, monkeyp
     # NO_UPDATE and None preserve prior summary and turn_count.
     noop = client_a.post(url, json={"turns": [{"role": "user", "page": 1, "text": "Thanks!"}]})
     assert noop.status_code == 200
+    assert noop.headers.get("x-memory-status") == "no_update"
     assert noop.json()["summary"] == SUMMARY_1
     assert noop.json()["turn_count"] == 2
 
     unavailable = client_a.post(url, json={"turns": turns})
     assert unavailable.status_code == 200
+    assert unavailable.headers.get("x-memory-status") == "skipped"
     assert unavailable.json()["summary"] == SUMMARY_1
 
     second = client_a.post(url, json={"turns": turns})
     assert second.status_code == 200
+    assert second.headers.get("x-memory-status") == "saved"
     assert second.json()["summary"] == SUMMARY_2
     assert second.json()["turn_count"] == 4
 

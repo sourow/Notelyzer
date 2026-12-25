@@ -206,7 +206,15 @@ async def update_memory(
         document_label, existing["summary"], turns
     )
     response.headers["Cache-Control"] = "no-store"
-    if generated is None or generated == "NO_UPDATE":
+    if generated is None:
+        response.headers["X-Memory-Status"] = "skipped"
+        return MemoryResponse(
+            summary=existing["summary"],
+            turn_count=existing["turn_count"],
+            updated_at=existing["updated_at"],
+        )
+    if generated == "NO_UPDATE":
+        response.headers["X-Memory-Status"] = "no_update"
         return MemoryResponse(
             summary=existing["summary"],
             turn_count=existing["turn_count"],
@@ -219,6 +227,7 @@ async def update_memory(
         )
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Document not found") from None
+    response.headers["X-Memory-Status"] = "saved"
     return MemoryResponse(**saved)
 
 

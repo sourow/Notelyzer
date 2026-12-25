@@ -9,6 +9,7 @@ export class MemoryClient {
     this.updatedAt = null;
     this.available = false;
     this.pendingTurns = [];
+    this.lastNotice = "";
     this.enabled = true;
     this.readController = null;
     this.flushController = null;
@@ -62,6 +63,7 @@ export class MemoryClient {
     this.updatedAt = null;
     this.available = false;
     this.pendingTurns = [];
+    this.lastNotice = "";
   }
 
   getSnapshot() {
@@ -74,6 +76,7 @@ export class MemoryClient {
       updatedAt: this.updatedAt,
       pendingExchanges: Math.floor(this.pendingTurns.length / 2),
       flushing: this.flushing,
+      lastNotice: this.lastNotice,
       everyTurns: this.everyTurns,
     };
   }
@@ -136,6 +139,7 @@ export class MemoryClient {
     const assistant = String(assistantText || "").trim();
     if (!user || !assistant) return;
     const safePage = Number.isInteger(page) && page >= 1 ? page : 1;
+    this.lastNotice = "";
     this.pendingTurns.push(
       { role: "user", page: safePage, text: user },
       { role: "assistant", page: safePage, text: assistant },
@@ -157,8 +161,15 @@ export class MemoryClient {
     if (controller) this.flushController = controller;
     if (!keepalive) {
       this.flushing = true;
+      this.lastNotice = "";
       this._notify();
     }
+    const requeue = (notice) => {
+      if (!keepalive && this.documentId === docId && token === this.flushToken) {
+        this.pendingTurns = [...batch, ...this.pendingTurns].slice(0, 10);
+        this.lastNotice = notice;
+      }
+    };
     try {
       const response = await fetch(
         "/api/documents/" + encodeURIComponent(docId) + "/memory",
@@ -179,8 +190,16 @@ export class MemoryClient {
         }
         return false;
       }
-      if (!response.ok) return false;
+      if (!response.ok) {
+        requeue("Study memory could not update right now — click Update now to retry.");
+        return false;
+      }
+      const status = (response.headers?.get?.("x-memory-status") || "").toLowerCase();
       const data = await response.json();
+      if (status === "skipped") {
+        requeue("Study memory could not update right now — click Update now to retry.");
+        return false;
+      }
       const summary = typeof data?.summary === "string" ? data.summary : "";
       const turnCount = Number.isInteger(data?.turn_count) ? data.turn_count : 0;
       const updatedAt = typeof data?.updated_at === "number" ? data.updated_at : null;
@@ -190,10 +209,16 @@ export class MemoryClient {
         if (typeof data?.summary === "string") this.summary = data.summary;
         if (Number.isInteger(data?.turn_count)) this.turnCount = data.turn_count;
         if (typeof data?.updated_at === "number") this.updatedAt = data.updated_at;
+        this.lastNotice = status === "no_update"
+          ? "No new study points found in those turns."
+          : "";
         if (keepalive) this._notify();
       }
       return true;
-    } catch {
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        requeue("Study memory could not update right now — click Update now to retry.");
+      }
       return false;
     } finally {
       if (!keepalive && token === this.flushToken && this.documentId === docId) {
@@ -230,6 +255,7 @@ export class MemoryClient {
         this.turnCount = 0;
         this.updatedAt = null;
         this.pendingTurns = [];
+        this.lastNotice = "";
         this._notify();
       }
       return true;
