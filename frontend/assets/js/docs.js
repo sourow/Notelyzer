@@ -35,6 +35,7 @@ const els = {
   kpiPages: $("kpi-pages"),
   kpiMemory: $("kpi-memory"),
   kpiTurns: $("kpi-turns"),
+  kpiWhiteboard: $("kpi-whiteboard"),
   kpiHints: $("kpi-hints"),
   kpiTeam: $("kpi-team"),
   kpiDb: $("kpi-db"),
@@ -325,6 +326,7 @@ function renderLiveDashboard() {
   els.kpiPages.textContent = fmt(metrics.total_pages_indexed);
   els.kpiMemory.textContent = fmt(metrics.memory_summaries_count);
   els.kpiTurns.textContent = fmt(metrics.tutor_turns_count);
+  if (els.kpiWhiteboard) els.kpiWhiteboard.textContent = fmt(metrics.whiteboard_pages_count);
   els.kpiHints.textContent = fmt(metrics.term_hints_count);
   els.kpiTeam.textContent = fmt(metrics.team_count);
   els.kpiDb.textContent = formatBytes(metrics.db_size_bytes);
@@ -333,6 +335,7 @@ function renderLiveDashboard() {
 
   els.runtimeBadges.replaceChildren(
     makeBadge(runtime.gemini_configured ? "Gemini Live: Configured" : "Gemini Live: Key Unset", runtime.gemini_configured ? "ok" : "warn"),
+    makeBadge(runtime.gemini_configured ? "White Page: Ready" : "White Page: Key Unset", runtime.gemini_configured ? "accent" : "warn"),
     makeBadge(runtime.local_evidence_enabled ? "Local Evidence: ON" : "Local Evidence: OFF", runtime.local_evidence_enabled ? "accent" : ""),
     makeBadge(runtime.local_term_helper_enabled ? "Term Helper: ON" : "Term Helper: OFF", runtime.local_term_helper_enabled ? "accent" : ""),
     makeBadge(runtime.local_memory_enabled ? "Study Memory: ON" : "Study Memory: OFF", runtime.local_memory_enabled ? "accent" : ""),
@@ -340,6 +343,7 @@ function renderLiveDashboard() {
   );
 
   const pairs = [
+    ["Whiteboard model", runtime.whiteboard_model || "—"],
     ["Ollama model", runtime.ollama_model || "—"],
     ["Memory cadence", `Every ${runtime.memory_update_every_turns} turns`],
     ["Max upload", `${runtime.max_upload_mb} MiB`],
@@ -376,6 +380,7 @@ function renderLiveDashboard() {
   const limits = [
     ["Max upload size", `${runtime.max_upload_mb} MiB`],
     ["SQLite chunk size", formatBytes(runtime.db_chunk_size_bytes)],
+    ["Whiteboard timeout", `${runtime.whiteboard_timeout_seconds ?? 45} s`],
     ["Memory update interval", `${runtime.memory_update_every_turns} completed chats`],
     ["Team avatar size", "256 × 256 JPEG (≤5 MiB)"],
     ["Local evidence bounds", "2 MiB sidecar · 200 pages · 4 s"],

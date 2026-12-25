@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Notelyzer — Live Documentation &amp; Pitch Deck</title>
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261225-editorial" />
-  <link rel="stylesheet" href="/assets/css/docs.css?v=20261225-docs" />
-  <script type="module" src="/assets/js/docs.js?v=20261225-docs"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261226-docs2" />
+  <link rel="stylesheet" href="/assets/css/docs.css?v=20261226-docs2" />
+  <script type="module" src="/assets/js/docs.js?v=20261226-docs2"></script>
 </head>
 <body class="docs-body">
   <header class="site-header docs-header">
@@ -112,6 +112,7 @@
         <article class="kpi-card"><span class="kpi-label">Indexed pages</span><strong id="kpi-pages">&ndash;</strong></article>
         <article class="kpi-card"><span class="kpi-label">Memory summaries</span><strong id="kpi-memory">&ndash;</strong></article>
         <article class="kpi-card"><span class="kpi-label">Tutor turns</span><strong id="kpi-turns">&ndash;</strong></article>
+        <article class="kpi-card"><span class="kpi-label">White pages</span><strong id="kpi-whiteboard">&ndash;</strong></article>
         <article class="kpi-card"><span class="kpi-label">Term hints</span><strong id="kpi-hints">&ndash;</strong></article>
         <article class="kpi-card"><span class="kpi-label">Team members</span><strong id="kpi-team">&ndash;</strong></article>
         <article class="kpi-card"><span class="kpi-label">SQLite DB size</span><strong id="kpi-db">&ndash;</strong></article>
@@ -132,7 +133,7 @@
           <ul id="events-feed" class="events-feed">
             <li class="docs-muted-sm">Loading activity&hellip;</li>
           </ul>
-          <p class="docs-privacy-note">User emails, filenames, document text, and chat transcripts are excluded.</p>
+          <p class="docs-privacy-note">User emails, filenames, document text, chat transcripts, and white page notes/drawings are excluded.</p>
         </div>
       </div>
     </section>
@@ -148,84 +149,107 @@
 
       <div class="diagram-grid">
         <figure class="docs-card diagram-card">
-          <figcaption><strong>System Architecture</strong> — Browser, FastAPI, SQLite WAL, Gemini Live &amp; Optional Local Pilot</figcaption>
-          <svg class="docs-svg" viewBox="0 0 760 230" role="img" aria-label="Notelyzer system architecture diagram">
+          <figcaption><strong>System Architecture</strong> — Continuous Workspace, Handwritten White Page Engine, SQLite WAL, Gemini Live &amp; Ollama</figcaption>
+          <svg class="docs-svg" viewBox="0 0 760 272" role="img" aria-label="Notelyzer system architecture diagram">
             <defs>
               <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M0 1 L10 5 L0 9 Z" fill="#135d52" />
               </marker>
             </defs>
-            <rect x="14" y="28" width="166" height="92" rx="10" fill="#f6f4ef" stroke="#135d52" stroke-width="1.6" />
-            <text x="97" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="#135d52">Browser Workspace</text>
-            <text x="97" y="74" text-anchor="middle" font-size="10.5" fill="#172026">PDF.js 4.10 + Text Layer</text>
-            <text x="97" y="90" text-anchor="middle" font-size="10.5" fill="#172026">Ink Canvas &amp; Watcher</text>
-            <text x="97" y="106" text-anchor="middle" font-size="10.5" fill="#4b5862">AudioWorklet PCM16</text>
+            <rect x="14" y="24" width="170" height="114" rx="10" fill="#f6f4ef" stroke="#135d52" stroke-width="1.6" />
+            <text x="99" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="#135d52">Browser Workspace</text>
+            <text x="99" y="67" text-anchor="middle" font-size="10.2" fill="#172026">Continuous PDF.js Stack</text>
+            <text x="99" y="83" text-anchor="middle" font-size="10.2" fill="#172026">Per-Page Watcher &amp; Ink</text>
+            <text x="99" y="99" text-anchor="middle" font-size="10.2" fill="#23469e">Blue-Ink White Page + Pen</text>
+            <text x="99" y="115" text-anchor="middle" font-size="10.2" fill="#4b5862">AudioWorklet PCM16</text>
 
-            <rect x="218" y="28" width="166" height="92" rx="10" fill="#ffffff" stroke="#bdb7a8" stroke-width="1.6" />
-            <text x="301" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="#172026">FastAPI Backend</text>
-            <text x="301" y="74" text-anchor="middle" font-size="10.5" fill="#4b5862">Auth &amp; Session Cookies</text>
-            <text x="301" y="90" text-anchor="middle" font-size="10.5" fill="#4b5862">PyMuPDF / Pillow Validation</text>
-            <text x="301" y="106" text-anchor="middle" font-size="10.5" fill="#4b5862">Token Issuer &amp; /docs Hub</text>
+            <rect x="220" y="24" width="166" height="114" rx="10" fill="#ffffff" stroke="#bdb7a8" stroke-width="1.6" />
+            <text x="303" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="#172026">FastAPI Backend</text>
+            <text x="303" y="67" text-anchor="middle" font-size="10.2" fill="#4b5862">Auth &amp; Session Cookies</text>
+            <text x="303" y="83" text-anchor="middle" font-size="10.2" fill="#4b5862">PyMuPDF / Pillow Validation</text>
+            <text x="303" y="99" text-anchor="middle" font-size="10.2" fill="#23469e">XML SVG Sanitizer &amp; Edits</text>
+            <text x="303" y="115" text-anchor="middle" font-size="10.2" fill="#4b5862">Token Issuer &amp; /docs Hub</text>
 
-            <rect x="422" y="20" width="150" height="74" rx="10" fill="#f6f4ef" stroke="#bdb7a8" stroke-width="1.6" />
-            <text x="497" y="45" text-anchor="middle" font-size="12" font-weight="700" fill="#172026">SQLite WAL Store</text>
-            <text x="497" y="64" text-anchor="middle" font-size="10.5" fill="#4b5862">1 MiB Chunks + SHA-256</text>
-            <text x="497" y="80" text-anchor="middle" font-size="10.5" fill="#4b5862">Pages, Memory &amp; Docs</text>
+            <rect x="422" y="16" width="154" height="74" rx="10" fill="#f6f4ef" stroke="#bdb7a8" stroke-width="1.6" />
+            <text x="499" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#172026">SQLite WAL Store</text>
+            <text x="499" y="58" text-anchor="middle" font-size="10.2" fill="#4b5862">1 MiB Chunks + SHA-256</text>
+            <text x="499" y="74" text-anchor="middle" font-size="10.2" fill="#4b5862">Turns, Memory &amp; White Pages</text>
 
-            <rect x="422" y="128" width="150" height="76" rx="10" fill="#e5f1ee" stroke="#135d52" stroke-width="1.6" />
-            <text x="497" y="154" text-anchor="middle" font-size="12" font-weight="700" fill="#135d52">Gemini Live API</text>
-            <text x="497" y="173" text-anchor="middle" font-size="10.5" fill="#172026">Single-Use Auth Token</text>
-            <text x="497" y="189" text-anchor="middle" font-size="10.5" fill="#4b5862">Direct Browser WebSocket</text>
+            <rect x="422" y="106" width="154" height="70" rx="10" fill="#f3f0e8" stroke="#23469e" stroke-width="1.6" />
+            <text x="499" y="129" text-anchor="middle" font-size="11.5" font-weight="700" fill="#23469e">Gemini 3 Flash Preview</text>
+            <text x="499" y="147" text-anchor="middle" font-size="10.2" fill="#172026">5-Section Blue-Ink SVG</text>
+            <text x="499" y="163" text-anchor="middle" font-size="10.2" fill="#4b5862">+ KaTeX Study Notebook</text>
 
-            <rect x="606" y="70" width="140" height="86" rx="10" fill="#fdf2e3" stroke="#9a5b13" stroke-width="1.6" />
-            <text x="676" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#9a5b13">Ollama (Optional)</text>
-            <text x="676" y="116" text-anchor="middle" font-size="10.5" fill="#172026">Loopback 127.0.0.1</text>
-            <text x="676" y="132" text-anchor="middle" font-size="10.5" fill="#4b5862">Term Hint &amp; 5-Chat</text>
-            <text x="676" y="146" text-anchor="middle" font-size="10.5" fill="#4b5862">Study Memory</text>
+            <rect x="422" y="190" width="154" height="68" rx="10" fill="#e5f1ee" stroke="#135d52" stroke-width="1.6" />
+            <text x="499" y="213" text-anchor="middle" font-size="12" font-weight="700" fill="#135d52">Gemini Live API</text>
+            <text x="499" y="231" text-anchor="middle" font-size="10.2" fill="#172026">Direct WSS + Auth Token</text>
+            <text x="499" y="247" text-anchor="middle" font-size="10.2" fill="#4b5862">update_whiteboard + Passage</text>
 
-            <line x1="180" y1="74" x2="215" y2="74" stroke="#135d52" stroke-width="1.6" marker-end="url(#arrow-teal)" />
-            <line x1="384" y1="57" x2="419" y2="57" stroke="#135d52" stroke-width="1.6" marker-end="url(#arrow-teal)" />
-            <path d="M97 120 L97 166 L419 166" fill="none" stroke="#135d52" stroke-width="1.6" marker-end="url(#arrow-teal)" />
-            <text x="255" y="159" text-anchor="middle" font-size="10" fill="#135d52">Silent evidence + turns + PCM16 audio</text>
-            <line x1="384" y1="100" x2="419" y2="146" stroke="#135d52" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-teal)" />
-            <text x="355" y="136" text-anchor="end" font-size="9.5" fill="#4b5862">mint token</text>
-            <path d="M384 88 L402 111 L603 111" fill="none" stroke="#9a5b13" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-teal)" />
+            <rect x="608" y="68" width="138" height="92" rx="10" fill="#fdf2e3" stroke="#9a5b13" stroke-width="1.6" />
+            <text x="677" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="#9a5b13">Ollama (Local)</text>
+            <text x="677" y="113" text-anchor="middle" font-size="10.2" fill="#172026">study-evidence:latest</text>
+            <text x="677" y="129" text-anchor="middle" font-size="10.2" fill="#4b5862">Term Hint &amp; 5-Chat</text>
+            <text x="677" y="145" text-anchor="middle" font-size="10.2" fill="#4b5862">Rolling Study Memory</text>
+
+            <line x1="184" y1="81" x2="217" y2="81" stroke="#135d52" stroke-width="1.6" marker-end="url(#arrow-teal)" />
+            <line x1="386" y1="53" x2="419" y2="53" stroke="#135d52" stroke-width="1.6" marker-end="url(#arrow-teal)" />
+            <line x1="386" y1="112" x2="419" y2="136" stroke="#23469e" stroke-width="1.6" marker-end="url(#arrow-teal)" />
+            <path d="M99 138 L99 224 L419 224" fill="none" stroke="#135d52" stroke-width="1.6" marker-end="url(#arrow-teal)" />
+            <text x="256" y="216" text-anchor="middle" font-size="10" fill="#135d52">Silent evidence + turns + PCM16 + live board sync</text>
+            <line x1="386" y1="128" x2="419" y2="206" stroke="#135d52" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arrow-teal)" />
+            <text x="378" y="182" text-anchor="end" font-size="9.5" fill="#4b5862">mint token</text>
+            <path d="M576 62 L592 62 L592 114 L605 114" fill="none" stroke="#9a5b13" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-teal)" />
           </svg>
         </figure>
 
         <figure class="docs-card diagram-card">
-          <figcaption><strong>Data Flow</strong> — Separation of Passive Evidence vs. Explicit Tutor Turns</figcaption>
-          <svg class="docs-svg" viewBox="0 0 760 175" role="img" aria-label="Notelyzer silent evidence versus explicit turn data flow diagram">
+          <figcaption><strong>Data Flow</strong> — Silent Evidence, Live Voice Turns &amp; Interactive Handwritten White Page Loop</figcaption>
+          <svg class="docs-svg" viewBox="0 0 760 232" role="img" aria-label="Notelyzer silent evidence, live voice, and handwritten white page data flow diagram">
             <defs>
               <marker id="arrow-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M0 1 L10 5 L0 9 Z" fill="#172026" />
               </marker>
             </defs>
-            <rect x="14" y="20" width="170" height="54" rx="8" fill="#f6f4ef" stroke="#bdb7a8" stroke-width="1.4" />
-            <text x="99" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#172026">Page / Select / Mark</text>
-            <text x="99" y="59" text-anchor="middle" font-size="10" fill="#4b5862">80 ms dedupe &amp; crop</text>
+            <rect x="14" y="16" width="174" height="54" rx="8" fill="#f6f4ef" stroke="#bdb7a8" stroke-width="1.4" />
+            <text x="101" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="#172026">Scroll / Select / Mark</text>
+            <text x="101" y="55" text-anchor="middle" font-size="10" fill="#4b5862">450 ms debounce &amp; per-page crop</text>
 
-            <rect x="220" y="20" width="215" height="54" rx="8" fill="#eeebe3" stroke="#bdb7a8" stroke-width="1.4" />
-            <text x="327" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#172026">turnComplete: false</text>
-            <text x="327" y="59" text-anchor="middle" font-size="10" fill="#4b5862">Silent context update (no reply)</text>
+            <rect x="224" y="16" width="212" height="54" rx="8" fill="#eeebe3" stroke="#bdb7a8" stroke-width="1.4" />
+            <text x="330" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="#172026">turnComplete: false</text>
+            <text x="330" y="55" text-anchor="middle" font-size="10" fill="#4b5862">Silent context update (no reply)</text>
 
-            <rect x="14" y="100" width="170" height="54" rx="8" fill="#e5f1ee" stroke="#135d52" stroke-width="1.4" />
-            <text x="99" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#135d52">Question / Explain / Mic</text>
-            <text x="99" y="139" text-anchor="middle" font-size="10" fill="#172026">Bound to active page &amp; mark</text>
+            <rect x="14" y="88" width="174" height="54" rx="8" fill="#e5f1ee" stroke="#135d52" stroke-width="1.4" />
+            <text x="101" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#135d52">Question / Explain / Mic</text>
+            <text x="101" y="127" text-anchor="middle" font-size="10" fill="#172026">Bound to active page &amp; mark</text>
 
-            <rect x="220" y="100" width="215" height="54" rx="8" fill="#135d52" />
-            <text x="327" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">turnComplete: true / PCM16</text>
-            <text x="327" y="139" text-anchor="middle" font-size="10" fill="#e5f1ee">Streaming audio + transcript</text>
+            <rect x="224" y="88" width="212" height="54" rx="8" fill="#135d52" />
+            <text x="330" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">turnComplete: true / PCM16</text>
+            <text x="330" y="127" text-anchor="middle" font-size="10" fill="#e5f1ee">Streaming audio + transcript</text>
 
-            <rect x="476" y="46" width="268" height="84" rx="10" fill="#ffffff" stroke="#135d52" stroke-width="1.5" />
-            <text x="610" y="72" text-anchor="middle" font-size="11.5" font-weight="700" fill="#135d52">Grounded Response &amp; Memory</text>
-            <text x="610" y="92" text-anchor="middle" font-size="10" fill="#172026">Optional exact-offset quote lookup</text>
-            <text x="610" y="109" text-anchor="middle" font-size="10" fill="#4b5862">Batch 5-chat summary to SQLite (when enabled)</text>
+            <rect x="476" y="34" width="268" height="92" rx="10" fill="#ffffff" stroke="#135d52" stroke-width="1.5" />
+            <text x="610" y="60" text-anchor="middle" font-size="11.5" font-weight="700" fill="#135d52">Grounded Response &amp; Memory</text>
+            <text x="610" y="80" text-anchor="middle" font-size="10" fill="#172026">Exact-offset quote lookup + PDF jump</text>
+            <text x="610" y="98" text-anchor="middle" font-size="10" fill="#4b5862">5-chat summary saved via Ollama → SQLite</text>
+            <text x="610" y="114" text-anchor="middle" font-size="10" fill="#4b5862">Restored across sessions &amp; reconnects</text>
 
-            <line x1="184" y1="47" x2="217" y2="47" stroke="#172026" stroke-width="1.5" marker-end="url(#arrow-ink)" />
-            <line x1="184" y1="127" x2="217" y2="127" stroke="#172026" stroke-width="1.5" marker-end="url(#arrow-ink)" />
-            <line x1="435" y1="47" x2="473" y2="75" stroke="#172026" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-ink)" />
-            <line x1="435" y1="127" x2="473" y2="100" stroke="#172026" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+            <rect x="14" y="162" width="174" height="56" rx="8" fill="#f3f0e8" stroke="#23469e" stroke-width="1.5" />
+            <text x="101" y="185" text-anchor="middle" font-size="11" font-weight="700" fill="#23469e">Explain Deeply / Red Pen</text>
+            <text x="101" y="202" text-anchor="middle" font-size="10" fill="#23469e">or Voice update_whiteboard</text>
+
+            <rect x="224" y="162" width="212" height="56" rx="8" fill="#23469e" />
+            <text x="330" y="185" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">Gemini 3 Flash + Sanitizer</text>
+            <text x="330" y="202" text-anchor="middle" font-size="10" fill="#e8eefc">POST explain / PATCH section edit</text>
+
+            <rect x="476" y="162" width="268" height="56" rx="8" fill="#f3f0e8" stroke="#23469e" stroke-width="1.5" />
+            <text x="610" y="185" text-anchor="middle" font-size="11" font-weight="700" fill="#23469e">Blue-Ink Handwritten White Page</text>
+            <text x="610" y="202" text-anchor="middle" font-size="10" fill="#172026">Stroke-by-stroke SVG + KaTeX + Undo</text>
+
+            <line x1="188" y1="43" x2="221" y2="43" stroke="#172026" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+            <line x1="188" y1="115" x2="221" y2="115" stroke="#172026" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+            <line x1="436" y1="43" x2="473" y2="66" stroke="#172026" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-ink)" />
+            <line x1="436" y1="115" x2="473" y2="96" stroke="#172026" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+            <line x1="188" y1="190" x2="221" y2="190" stroke="#23469e" stroke-width="1.6" marker-end="url(#arrow-ink)" />
+            <line x1="436" y1="190" x2="473" y2="190" stroke="#23469e" stroke-width="1.6" marker-end="url(#arrow-ink)" />
           </svg>
         </figure>
       </div>
@@ -242,10 +266,10 @@
         <div class="docs-card">
           <h3>Core Stack</h3>
           <ul class="stack-list">
-            <li><strong>Backend:</strong> Python 3.11+, FastAPI, Pydantic, Uvicorn, PyMuPDF, Pillow, httpx</li>
-            <li><strong>Persistence:</strong> SQLite (WAL mode) with 1&nbsp;MiB chunked binary storage &amp; SHA-256</li>
-            <li><strong>Frontend:</strong> Vanilla ES modules, vendored PDF.js 4.10.38, vendored KaTeX 0.16.11</li>
-            <li><strong>AI &amp; Voice:</strong> Google Gemini Live (ephemeral constrained tokens) + optional loopback Ollama</li>
+            <li><strong>Backend:</strong> Python 3.11+, FastAPI, Pydantic, Uvicorn, PyMuPDF, Pillow, httpx, XML SVG sanitizer</li>
+            <li><strong>Persistence:</strong> SQLite (WAL mode) with 1&nbsp;MiB SHA-256 chunks, Study Sessions history, memory &amp; <code>whiteboard_pages</code></li>
+            <li><strong>Frontend:</strong> Vanilla ES modules, vendored PDF.js 4.10.38 (continuous virtualized stack), KaTeX 0.16.11 &amp; offline Kalam font</li>
+            <li><strong>AI &amp; Voice:</strong> Google Gemini Live (ephemeral constrained tokens + <code>update_whiteboard</code>), Gemini 3 Flash Preview (handwritten White pages) &amp; loopback Ollama (<code>study-evidence:latest</code>)</li>
             <li><strong>Auth:</strong> PBKDF2-SHA256 passwords + opaque HttpOnly SameSite=Lax cookies</li>
           </ul>
         </div>
@@ -385,6 +409,7 @@
           <button id="sec-reset-btn" class="btn btn-sm btn-ghost-danger" type="button">Reset defaults</button>
           <button class="btn btn-sm primary" type="submit">Save section</button>
         </div>
+        <p class="docs-muted-sm">Reset defaults loads the latest built-in product copy (including Handwritten White Page &amp; Round 4 local AI).</p>
       </form>
 
       <!-- Team Tab -->

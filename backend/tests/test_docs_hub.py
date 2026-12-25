@@ -318,6 +318,15 @@ def test_live_telemetry_routes_and_privacy_isolation(client, monkeypatch):
             "INSERT INTO term_hints(document_id, turn_id, term, created_at) VALUES (?, 1, 'SECRET_TERM', 1.0)",
             (doc_id,),
         )
+        connection.execute(
+            """INSERT INTO whiteboard_pages(
+                id, document_id, page_index, source_page, title, prompt,
+                notes_md, diagram_svg, sections_json, created_at
+            ) VALUES ('wbpriv000001', ?, 1, 1, 'CONFIDENTIAL_WHITEBOARD_TITLE',
+                      'CONFIDENTIAL_WHITEBOARD_PROMPT', 'CONFIDENTIAL_WHITEBOARD_NOTES',
+                      '<svg></svg>', '{}', 2.0)""",
+            (doc_id,),
+        )
 
     client.post("/api/auth/logout")
     public = client.get("/api/docs-hub/public")
@@ -331,16 +340,20 @@ def test_live_telemetry_routes_and_privacy_isolation(client, monkeypatch):
     assert metrics["total_pages_indexed"] == 1
     assert metrics["memory_summaries_count"] == 1
     assert metrics["term_hints_count"] == 1
+    assert metrics["whiteboard_pages_count"] == 1
     assert metrics["db_size_bytes"] > 0
 
     runtime = payload["live"]["runtime"]
     assert runtime["gemini_configured"] is True
+    assert runtime["whiteboard_model"] == settings.WHITEBOARD_MODEL
     assert runtime["max_upload_mb"] == settings.MAX_UPLOAD_MB
 
     apis = payload["live"]["apis"]
     by_path = {(a["method"], a["path"]): a["auth"] for a in apis}
     assert by_path[("GET", "/api/health")] == "public"
     assert by_path[("POST", "/api/documents/upload")] == "user"
+    assert by_path[("POST", "/api/documents/{document_id}/whiteboard/explain")] == "user"
+    assert by_path[("PATCH", "/api/documents/{document_id}/whiteboard/{page_id}")] == "user"
     assert by_path[("PUT", "/api/docs-hub/settings")] == "admin"
     assert by_path[("GET", "/api/docs-hub/public")] == "public"
 
@@ -349,6 +362,9 @@ def test_live_telemetry_routes_and_privacy_isolation(client, monkeypatch):
         "secret-thesis-notes.pdf",
         "CONFIDENTIAL_PDF_TEXT",
         "CONFIDENTIAL_MEMORY_TEXT",
+        "CONFIDENTIAL_WHITEBOARD_TITLE",
+        "CONFIDENTIAL_WHITEBOARD_PROMPT",
+        "CONFIDENTIAL_WHITEBOARD_NOTES",
         "SECRET_TERM",
         "super-secret-gemini-key",
     ):
@@ -357,6 +373,7 @@ def test_live_telemetry_routes_and_privacy_isolation(client, monkeypatch):
     summaries = [e["summary"] for e in payload["live"]["events"]]
     assert any("Document uploaded (PDF, 1 page)" in s for s in summaries)
     assert any("Rolling study memory updated (5 turns tracked)" in s for s in summaries)
+    assert any("Handwritten white page #1 generated (from PDF p.1)" in s for s in summaries)
 
 
 def test_upgrades_existing_database_without_data_loss(tmp_path, monkeypatch):

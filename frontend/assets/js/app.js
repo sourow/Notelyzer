@@ -1,12 +1,12 @@
 /** Coordinate uploads, study sessions sidebar, deletion, memory, and restoration with the viewer and tutor. */
 
-import { deleteDocument, getCurrentDocument, getDocument, getDocumentTurns, listDocuments, upload } from "./api.js?v=20261226-livewb";
-import { viewer } from "./document-viewer.js?v=20261226-livewb";
-import { chat } from "./tutor-chat.js?v=20261226-livewb";
-import { watcherDocumentOpened } from "./watcher.js?v=20261226-livewb";
-import { closeDocumentSession } from "./voice-controls.js?v=20261226-livewb";
-import { memoryClient } from "./memory-client.js?v=20261226-livewb";
-import { whiteboard } from "./whiteboard.js?v=20261226-livewb";
+import { deleteDocument, getCurrentDocument, getDocument, getDocumentTurns, listDocuments, upload } from "./api.js?v=20261226-handwritten";
+import { viewer } from "./document-viewer.js?v=20261226-handwritten";
+import { chat } from "./tutor-chat.js?v=20261226-handwritten";
+import { watcherDocumentOpened } from "./watcher.js?v=20261226-handwritten";
+import { closeDocumentSession } from "./voice-controls.js?v=20261226-handwritten";
+import { memoryClient } from "./memory-client.js?v=20261226-handwritten";
+import { whiteboard } from "./whiteboard.js?v=20261226-handwritten";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
 const wb = typeof whiteboard !== "undefined" ? whiteboard : null;

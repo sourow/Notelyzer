@@ -1,5 +1,5 @@
-import { viewer } from "./document-viewer.js?v=20261226-livewb";
-import { renderMathIntoElement } from "./math.js?v=20261226-livewb";
+import { viewer } from "./document-viewer.js?v=20261226-handwritten";
+import { renderMathIntoElement } from "./math.js?v=20261226-handwritten";
 
 const messages = document.getElementById("chat-messages");
 const input = document.getElementById("chat-input");

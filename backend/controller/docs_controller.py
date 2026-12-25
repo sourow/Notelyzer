@@ -21,7 +21,7 @@ _UNAVAILABLE_HTML = """<!DOCTYPE html>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Documentation unavailable — Notelyzer</title>
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261225-editorial" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261226-docs2" />
 </head>
 <body class="auth-page">
   <header class="site-header">

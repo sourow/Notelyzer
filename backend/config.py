@@ -50,9 +50,9 @@ class Settings:
     GEMINI_API_KEY: str = _env("GEMINI_API_KEY", "")
     GEMINI_TTS_MODEL: str = _env("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")
     GEMINI_TTS_VOICE: str = _env("GEMINI_TTS_VOICE", "Kore")
-    WHITEBOARD_MODEL: str = _env("WHITEBOARD_MODEL", "models/gemini-3.1-flash-lite")
+    WHITEBOARD_MODEL: str = _env("WHITEBOARD_MODEL", "models/gemini-3-flash-preview")
     WHITEBOARD_IMAGE_MODEL: str = _env("WHITEBOARD_IMAGE_MODEL", "")
-    WHITEBOARD_TIMEOUT_SECONDS: float = float(_env("WHITEBOARD_TIMEOUT_SECONDS", "30.0"))
+    WHITEBOARD_TIMEOUT_SECONDS: float = float(_env("WHITEBOARD_TIMEOUT_SECONDS", "45.0"))
     LOCAL_EVIDENCE_ENABLED: bool = _env("LOCAL_EVIDENCE_ENABLED", "0").lower() in {"1", "true"}
     LOCAL_TERM_HELPER_ENABLED: bool = _env("LOCAL_TERM_HELPER_ENABLED", "0").lower() in {"1", "true"}
     LOCAL_MEMORY_ENABLED: bool = _env("LOCAL_MEMORY_ENABLED", "0").lower() in {"1", "true"}

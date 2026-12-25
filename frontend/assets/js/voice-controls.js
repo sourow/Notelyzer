@@ -1,11 +1,11 @@
-import { LiveSession } from "./live-session.js?v=20261226-livewb";
-import { viewer } from "./document-viewer.js?v=20261226-livewb";
-import { watcher } from "./watcher.js?v=20261226-livewb";
-import { chat } from "./tutor-chat.js?v=20261226-livewb";
-import { EvidenceSession } from "./evidence-session.js?v=20261226-livewb";
-import { memoryClient } from "./memory-client.js?v=20261226-livewb";
-import { saveDocumentExchange } from "./api.js?v=20261226-livewb";
-import { whiteboard } from "./whiteboard.js?v=20261226-livewb";
+import { LiveSession } from "./live-session.js?v=20261226-handwritten";
+import { viewer } from "./document-viewer.js?v=20261226-handwritten";
+import { watcher } from "./watcher.js?v=20261226-handwritten";
+import { chat } from "./tutor-chat.js?v=20261226-handwritten";
+import { EvidenceSession } from "./evidence-session.js?v=20261226-handwritten";
+import { memoryClient } from "./memory-client.js?v=20261226-handwritten";
+import { saveDocumentExchange } from "./api.js?v=20261226-handwritten";
+import { whiteboard } from "./whiteboard.js?v=20261226-handwritten";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
 const wb = typeof whiteboard !== "undefined" ? whiteboard : null;

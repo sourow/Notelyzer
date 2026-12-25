@@ -1,9 +1,9 @@
-/** Manage the interactive 'White page' visual deep-explanation notebook stack per document. */
+/** Manage the interactive handwritten blue-ink 'White page' study notebook stack per document. */
 
-import { deleteWhiteboardPage, editWhiteboardPage as requestEditWhiteboardPage, explainDeeply as requestExplainDeeply, listWhiteboardPages } from "./api.js?v=20261226-livewb";
-import { viewer } from "./document-viewer.js?v=20261226-livewb";
-import { watcher } from "./watcher.js?v=20261226-livewb";
-import { renderMathIntoElement } from "./math.js?v=20261226-livewb";
+import { deleteWhiteboardPage, editWhiteboardPage as requestEditWhiteboardPage, explainDeeply as requestExplainDeeply, listWhiteboardPages } from "./api.js?v=20261226-handwritten";
+import { viewer } from "./document-viewer.js?v=20261226-handwritten";
+import { watcher } from "./watcher.js?v=20261226-handwritten";
+import { renderMathIntoElement } from "./math.js?v=20261226-handwritten";
 
 const readerPane = document.querySelector?.(".reader-pane") || null;
 const pdfWorkspace = document.getElementById("workspace");
@@ -55,7 +55,7 @@ function prefersReducedMotion() {
 function getInkState(pageId) {
   let state = inkStates.get(pageId);
   if (!state) {
-    state = { drawMode: false, strokes: [], canvas: null, diagramEl: null };
+    state = { drawMode: false, strokes: [], canvas: null, paperEl: null, diagramEl: null };
     inkStates.set(pageId, state);
   }
   return state;
@@ -103,7 +103,7 @@ function setViewMode(mode) {
   }
 }
 
-function animateSvgSketch(svgEl) {
+function animateSvgSketch(svgEl, baseDelayMs = 0) {
   if (!svgEl || prefersReducedMotion() || typeof svgEl.querySelectorAll !== "function") return;
   try {
     const shapes = [...svgEl.querySelectorAll("path, line, polyline, polygon, rect, circle, ellipse")];
@@ -111,10 +111,9 @@ function animateSvgSketch(svgEl) {
     const hasLengthApi = shapes.some(el => typeof el.getTotalLength === "function");
     if (!hasLengthApi) return;
 
-    // Hand over animation from CSS fallback to precise stroke-dashoffset pen sketching.
     svgEl.classList?.remove?.("is-sketching");
     const restoreTasks = [];
-    let maxEndMs = 0;
+    let maxEndMs = baseDelayMs;
 
     shapes.forEach((el, idx) => {
       const existingDash = el.getAttribute?.("stroke-dasharray");
@@ -122,9 +121,9 @@ function animateSvgSketch(svgEl) {
       if (!existingDash && typeof el.getTotalLength === "function") {
         try { len = el.getTotalLength(); } catch (_) { len = 0; }
       }
-      const delayMs = Math.min(idx * 42, 950);
+      const delayMs = baseDelayMs + Math.min(idx * 28, 700);
       if (Number.isFinite(len) && len > 1 && len < 6000) {
-        const durMs = Math.min(Math.max(Math.round(len * 0.85), 180), 480);
+        const durMs = Math.min(Math.max(Math.round(len * 0.75), 140), 420);
         const origDash = el.style.strokeDasharray;
         const origOffset = el.style.strokeDashoffset;
         const origFillOp = el.style.fillOpacity;
@@ -135,7 +134,7 @@ function animateSvgSketch(svgEl) {
         restoreTasks.push({ el, origDash, origOffset, origFillOp, origTrans, delayMs, durMs, kind: "stroke" });
         maxEndMs = Math.max(maxEndMs, delayMs + durMs);
       } else {
-        const durMs = 240;
+        const durMs = 200;
         const origOp = el.style.opacity;
         const origTrans = el.style.transition;
         el.style.opacity = "0";
@@ -145,8 +144,8 @@ function animateSvgSketch(svgEl) {
     });
 
     texts.forEach((el, idx) => {
-      const delayMs = Math.min(220 + idx * 32, 1100);
-      const durMs = 240;
+      const delayMs = baseDelayMs + Math.min(180 + idx * 24, 820);
+      const durMs = 210;
       const origOp = el.style.opacity;
       const origTrans = el.style.transition;
       el.style.opacity = "0";
@@ -161,7 +160,7 @@ function animateSvgSketch(svgEl) {
         for (const task of restoreTasks) {
           if (task.kind === "stroke") {
             const fillDelay = task.delayMs + Math.round(task.durMs * 0.55);
-            task.el.style.transition = `stroke-dashoffset ${task.durMs}ms ease-out ${task.delayMs}ms, fill-opacity 240ms ease ${fillDelay}ms`;
+            task.el.style.transition = `stroke-dashoffset ${task.durMs}ms ease-out ${task.delayMs}ms, fill-opacity 200ms ease ${fillDelay}ms`;
             task.el.style.strokeDashoffset = "0";
             task.el.style.fillOpacity = task.origFillOp;
           } else {
@@ -180,7 +179,7 @@ function animateSvgSketch(svgEl) {
               task.el.style.opacity = task.origOp || "";
             }
           }
-        }, maxEndMs + 320);
+        }, maxEndMs + 300);
       });
     });
   } catch (_) {
@@ -188,7 +187,7 @@ function animateSvgSketch(svgEl) {
   }
 }
 
-function mountSafeSvg(svgString, containerEl, animate = false) {
+function mountSafeSvg(svgString, containerEl, animate = false, extraClass = "") {
   if (!svgString || !containerEl || typeof DOMParser === "undefined") return null;
   try {
     const doc = new DOMParser().parseFromString(svgString, "image/svg+xml");
@@ -196,6 +195,7 @@ function mountSafeSvg(svgString, containerEl, animate = false) {
     if (!svg || svg.nodeName.toLowerCase() !== "svg") return null;
     const imported = document.importNode ? document.importNode(svg, true) : svg;
     imported.classList?.add?.("whiteboard-svg");
+    if (extraClass) imported.classList?.add?.(extraClass);
     if (animate) imported.classList?.add?.("is-sketching");
     containerEl.append(imported);
     return imported;
@@ -230,9 +230,9 @@ function redrawInkCanvas(canvas, strokes) {
   ctx.restore();
 }
 
-function syncInkCanvasSize(stageEl, canvas, strokes) {
-  if (!stageEl || !canvas || typeof stageEl.getBoundingClientRect !== "function") return;
-  const rect = stageEl.getBoundingClientRect();
+function syncInkCanvasSize(paperEl, canvas, strokes) {
+  if (!paperEl || !canvas || typeof paperEl.getBoundingClientRect !== "function") return;
+  const rect = paperEl.getBoundingClientRect();
   if (!rect || rect.width < 2 || rect.height < 2) return;
   const dpr = Math.min(globalThis.window?.devicePixelRatio || 1, 2);
   const targetW = Math.round(rect.width * dpr);
@@ -244,14 +244,48 @@ function syncInkCanvasSize(stageEl, canvas, strokes) {
   redrawInkCanvas(canvas, strokes);
 }
 
-function attachDiagramInk(stageEl, pageData, diagramEl, controls) {
+function detectMarkedSection(pageId) {
+  const state = inkStates.get(pageId);
+  const paperEl = state?.paperEl;
+  if (!state?.strokes?.length || !paperEl || typeof paperEl.querySelectorAll !== "function") return null;
+  if (typeof paperEl.getBoundingClientRect !== "function") return null;
+  const paperRect = paperEl.getBoundingClientRect();
+  if (!paperRect || paperRect.height <= 0) return null;
+
+  let minY = 1, maxY = 0;
+  for (const stroke of state.strokes) {
+    for (const pt of stroke) {
+      if (pt.y < minY) minY = pt.y;
+      if (pt.y > maxY) maxY = pt.y;
+    }
+  }
+  const midY = paperRect.top + ((minY + maxY) * 0.5) * paperRect.height;
+  const sections = [...paperEl.querySelectorAll(".wb-section[data-section-number]")];
+  let bestNum = null;
+  let bestDist = Infinity;
+  for (const el of sections) {
+    const r = el.getBoundingClientRect();
+    const num = Number(el.dataset?.sectionNumber);
+    if (!Number.isInteger(num) || num < 1) continue;
+    if (midY >= r.top - 12 && midY <= r.bottom + 12) return num;
+    const center = (r.top + r.bottom) * 0.5;
+    const dist = Math.abs(midY - center);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestNum = num;
+    }
+  }
+  return bestNum;
+}
+
+function attachPaperInk(paperEl, pageData, controls) {
   const state = getInkState(pageData.id);
-  state.diagramEl = diagramEl;
+  state.paperEl = paperEl;
 
   const canvas = document.createElement("canvas");
   canvas.className = "wb-ink-canvas" + (state.drawMode ? " is-drawing" : "");
-  canvas.setAttribute?.("aria-label", `Draw markup on White page ${pageData.page_index} diagram`);
-  stageEl.append(canvas);
+  canvas.setAttribute?.("aria-label", `Draw red pen markup on White page ${pageData.page_index}`);
+  paperEl.append(canvas);
   state.canvas = canvas;
 
   let activeStroke = null;
@@ -271,7 +305,7 @@ function attachDiagramInk(stageEl, pageData, diagramEl, controls) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     event.preventDefault();
     activePageId = pageData.id;
-    syncInkCanvasSize(stageEl, canvas, state.strokes);
+    syncInkCanvasSize(paperEl, canvas, state.strokes);
     const pt = getNormPoint(event);
     if (!pt) return;
     activePointerId = event.pointerId;
@@ -300,7 +334,6 @@ function attachDiagramInk(stageEl, pageData, diagramEl, controls) {
     activeStroke = null;
     activePointerId = null;
     if (controls.clearInkBtn) controls.clearInkBtn.hidden = state.strokes.length === 0;
-    // Automatically reveal the compact inline edit bar when student circles something.
     if (state.strokes.length > 0 && controls.editBar && controls.editBar.hidden) {
       editFormOpen.add(pageData.id);
       controls.editBar.hidden = false;
@@ -313,27 +346,45 @@ function attachDiagramInk(stageEl, pageData, diagramEl, controls) {
   canvas.addEventListener("pointercancel", finishStroke);
 
   if (typeof globalThis.ResizeObserver === "function") {
-    const obs = new globalThis.ResizeObserver(() => syncInkCanvasSize(stageEl, canvas, state.strokes));
+    const obs = new globalThis.ResizeObserver(() => syncInkCanvasSize(paperEl, canvas, state.strokes));
     try {
-      obs.observe(stageEl);
+      obs.observe(paperEl);
       activeObservers.push(obs);
     } catch (_) { /* ignore */ }
   }
   const raf = globalThis.requestAnimationFrame;
   if (typeof raf === "function") {
-    raf(() => syncInkCanvasSize(stageEl, canvas, state.strokes));
+    raf(() => syncInkCanvasSize(paperEl, canvas, state.strokes));
   }
 }
 
-async function captureAnnotatedDiagram(pageId) {
+async function captureAnnotatedDiagram(pageId, targetSectionNum = null) {
   const pageData = pages.find(p => p.id === pageId);
   const state = inkStates.get(pageId);
   if (!pageData || typeof document?.createElement !== "function") return null;
   const off = document.createElement("canvas");
   if (!off || typeof off.getContext !== "function" || typeof off.toDataURL !== "function") return null;
 
-  let width = 960;
-  let height = 505;
+  const sections = Array.isArray(pageData.sections) ? pageData.sections : [];
+  let chosenSvg = "";
+  let diagramRect = null;
+  const paperRect = state?.paperEl?.getBoundingClientRect?.() || null;
+
+  if (sections.length) {
+    const targetSec =
+      (targetSectionNum ? sections.find(s => Number(s.number) === Number(targetSectionNum) && s.diagram_svg) : null)
+      || sections.find(s => s.diagram_svg);
+    if (targetSec) {
+      chosenSvg = targetSec.diagram_svg;
+      const domSec = state?.paperEl?.querySelector?.(`.wb-section[data-section-number="${targetSec.number}"] .wb-sec-diagram`);
+      diagramRect = domSec?.getBoundingClientRect?.() || null;
+    }
+  } else {
+    chosenSvg = pageData.diagram_svg || "";
+  }
+
+  let width = 760;
+  let height = 440;
   let baseImage = null;
 
   try {
@@ -342,13 +393,14 @@ async function captureAnnotatedDiagram(pageId) {
       width = Math.min(1100, Math.max(760, state.diagramEl.naturalWidth));
       height = Math.max(240, Math.min(900, Math.round(width * ratio)));
       baseImage = state.diagramEl;
-    } else if (pageData.diagram_svg && typeof globalThis.Image === "function") {
-      let svgText = pageData.diagram_svg;
+      diagramRect = state.diagramEl.getBoundingClientRect?.() || null;
+    } else if (chosenSvg && typeof globalThis.Image === "function") {
+      let svgText = chosenSvg;
       const vbMatch = svgText.match(/viewBox=["']\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)\s*["']/i);
       if (vbMatch) {
-        const vbW = Number(vbMatch[1]) || 760;
-        const vbH = Number(vbMatch[2]) || 400;
-        height = Math.max(240, Math.min(900, Math.round(width * (vbH / vbW))));
+        const vbW = Number(vbMatch[1]) || 380;
+        const vbH = Number(vbMatch[2]) || 220;
+        height = Math.max(240, Math.min(820, Math.round(width * (vbH / vbW))));
       }
       if (!/\bwidth=/.test(svgText.slice(0, 220))) {
         svgText = svgText.replace(/<svg\b/i, `<svg width="${width}" height="${height}"`);
@@ -373,7 +425,7 @@ async function captureAnnotatedDiagram(pageId) {
   const ctx = off.getContext("2d");
   if (!ctx) return null;
 
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#f3f0e8";
   ctx.fillRect(0, 0, width, height);
   if (baseImage) {
     try { ctx.drawImage(baseImage, 0, 0, width, height); } catch (_) { /* ignore */ }
@@ -381,15 +433,28 @@ async function captureAnnotatedDiagram(pageId) {
   if (strokes.length) {
     ctx.save();
     ctx.strokeStyle = INK_COLOR;
-    ctx.lineWidth = Math.max(3.5, width * 0.0045);
+    ctx.lineWidth = Math.max(3.5, width * 0.005);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
+    const mapPoint = pt => {
+      if (paperRect && diagramRect && diagramRect.width > 10 && diagramRect.height > 10) {
+        const absX = paperRect.left + pt.x * paperRect.width;
+        const absY = paperRect.top + pt.y * paperRect.height;
+        return {
+          x: ((absX - diagramRect.left) / diagramRect.width) * width,
+          y: ((absY - diagramRect.top) / diagramRect.height) * height,
+        };
+      }
+      return { x: pt.x * width, y: pt.y * height };
+    };
     for (const stroke of strokes) {
       if (!stroke.length) continue;
+      const p0 = mapPoint(stroke[0]);
       ctx.beginPath();
-      ctx.moveTo(stroke[0].x * width, stroke[0].y * height);
+      ctx.moveTo(p0.x, p0.y);
       for (let i = 1; i < stroke.length; i++) {
-        ctx.lineTo(stroke[i].x * width, stroke[i].y * height);
+        const pi = mapPoint(stroke[i]);
+        ctx.lineTo(pi.x, pi.y);
       }
       ctx.stroke();
     }
@@ -411,15 +476,22 @@ async function captureAnnotatedDiagram(pageId) {
   }
 }
 
-function buildLiveContextSummary(pageData) {
+function buildLiveContextSummary(pageData, targetSectionNum = null) {
   if (!pageData) return "";
   const strokes = inkStates.get(pageData.id)?.strokes || [];
-  const inkHint = strokes.length
-    ? " The student just drew a RED PEN mark directly on this diagram indicating the exact part they are referring to."
-    : "";
-  const snippet = (pageData.notes_md || "").slice(0, 450);
+  let inkHint = "";
+  if (strokes.length) {
+    const secInfo = targetSectionNum
+      ? (() => {
+          const sec = (pageData.sections || []).find(s => Number(s.number) === Number(targetSectionNum));
+          return sec ? ` over Section #${sec.number} ("${sec.heading}")` : ` over Section #${targetSectionNum}`;
+        })()
+      : "";
+    inkHint = ` The student just drew a RED PEN mark${secInfo} on this handwritten study sheet indicating the exact part they want discussed or redrawn.`;
+  }
+  const snippet = (pageData.notes_md || "").slice(0, 500);
   return (
-    `Active workspace view: White page #${pageData.page_index} — "${pageData.title}" ` +
+    `Active workspace view: Handwritten White page #${pageData.page_index} — "${pageData.title}" ` +
     `(from PDF page ${pageData.source_page}).${inkHint}` +
     (snippet ? `\nCurrent white page notes:\n${snippet}` : "")
   );
@@ -428,8 +500,9 @@ function buildLiveContextSummary(pageData) {
 async function getLiveContextParts(pageId = null) {
   const target = (pageId ? pages.find(p => p.id === pageId) : null) || resolveActivePage();
   if (!target) return [];
-  const parts = [{ text: buildLiveContextSummary(target) }];
-  const imgPart = await captureAnnotatedDiagram(target.id);
+  const targetSec = detectMarkedSection(target.id);
+  const parts = [{ text: buildLiveContextSummary(target, targetSec) }];
+  const imgPart = await captureAnnotatedDiagram(target.id, targetSec);
   if (imgPart) parts.push(imgPart);
   return parts;
 }
@@ -438,13 +511,13 @@ async function notifyLiveContext(pageId = null) {
   if (typeof contextChangeCallback !== "function") return;
   const target = (pageId ? pages.find(p => p.id === pageId) : null) || resolveActivePage();
   if (!target) return;
-  const summary = buildLiveContextSummary(target);
-  const imagePart = await captureAnnotatedDiagram(target.id);
+  const targetSec = detectMarkedSection(target.id);
+  const summary = buildLiveContextSummary(target, targetSec);
+  const imagePart = await captureAnnotatedDiagram(target.id, targetSec);
   contextChangeCallback(summary, imagePart);
 }
 
 function renderInlineWithBoldAndMath(parentEl, text) {
-  // Split inline **bold** segments only outside $...$ / $$...$$ math delimiters.
   const tokenPattern = /(\$\$[\s\S]+?\$\$|\$(?:\\.|[^$\n])+\$|\*\*[^*\n]+\*\*)/g;
   let last = 0;
   let hasBold = false;
@@ -483,6 +556,228 @@ function renderInlineWithBoldAndMath(parentEl, text) {
   }
 }
 
+function buildBulletList(items, className = "wb-bullet-list") {
+  const ul = document.createElement("ul");
+  ul.className = className;
+  for (const item of items) {
+    const text = String(item || "").trim();
+    if (!text) continue;
+    const li = document.createElement("li");
+    renderInlineWithBoldAndMath(li, text);
+    ul.append(li);
+  }
+  return ul;
+}
+
+function buildCalloutBox(box) {
+  const card = document.createElement("aside");
+  card.className = "wb-callout-box";
+  if (box.heading) {
+    const h = document.createElement("h5");
+    h.className = "wb-box-heading";
+    h.textContent = box.heading;
+    card.append(h);
+  }
+  if (box.body) {
+    const p = document.createElement("p");
+    p.className = "wb-box-body";
+    renderInlineWithBoldAndMath(p, box.body);
+    card.append(p);
+  }
+  if (Array.isArray(box.bullets) && box.bullets.length) {
+    card.append(buildBulletList(box.bullets, "wb-bullet-list wb-box-bullets"));
+  }
+  return card;
+}
+
+function buildBoxesStack(boxes) {
+  const stack = document.createElement("div");
+  stack.className = "wb-boxes-stack";
+  for (const box of boxes) {
+    stack.append(buildCalloutBox(box));
+  }
+  return stack;
+}
+
+function renderNotebookSections(paperEl, pageData, animate, sketchList) {
+  const sections = Array.isArray(pageData.sections) ? pageData.sections : [];
+  const boxes = Array.isArray(pageData.boxes) ? pageData.boxes : [];
+  let boxesPlaced = false;
+
+  sections.forEach((sec, idx) => {
+    const isLast = idx === sections.length - 1;
+    const secEl = document.createElement("section");
+    secEl.className = "wb-section";
+    secEl.dataset && (secEl.dataset.sectionNumber = String(sec.number || idx + 1));
+
+    const heading = document.createElement("h4");
+    heading.className = "wb-section-heading";
+    const numSpan = document.createElement("span");
+    numSpan.className = "wb-sec-num";
+    numSpan.textContent = `${sec.number || idx + 1}.`;
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "wb-sec-label";
+    renderInlineWithBoldAndMath(labelSpan, sec.heading || `Section ${idx + 1}`);
+    heading.append(numSpan, " ", labelSpan);
+    secEl.append(heading);
+
+    const hasSvg = Boolean(sec.diagram_svg);
+    const hasBullets = Array.isArray(sec.bullets) && sec.bullets.length > 0;
+    const hasRightBullets = Array.isArray(sec.right_bullets) && sec.right_bullets.length > 0;
+    const hasRightNote = Boolean(sec.right_note);
+    const hasSummary = Boolean(sec.summary);
+    const attachBoxesHere = isLast && boxes.length > 0 && (sec.layout === "notes_left_boxes_right" || !hasSvg);
+
+    const layoutClass = attachBoxesHere
+      ? "layout-notes_left_boxes_right"
+      : `layout-${sec.layout || (hasSvg ? "diagram_left_note_right" : "notes_left_boxes_right")}`;
+
+    const body = document.createElement("div");
+    body.className = `wb-sec-body ${layoutClass}`;
+
+    if (attachBoxesHere) {
+      const leftCol = document.createElement("div");
+      leftCol.className = "wb-sec-final-notes";
+      if (hasSvg) {
+        const diag = document.createElement("div");
+        diag.className = "wb-sec-diagram";
+        const svgEl = mountSafeSvg(sec.diagram_svg, diag, animate, "wb-sec-svg");
+        if (svgEl && animate) sketchList.push(svgEl);
+        leftCol.append(diag);
+      }
+      if (hasBullets) leftCol.append(buildBulletList(sec.bullets));
+      if (hasRightBullets) leftCol.append(buildBulletList(sec.right_bullets));
+      if (hasRightNote) {
+        const p = document.createElement("p");
+        p.className = "wb-sec-paragraph";
+        renderInlineWithBoldAndMath(p, sec.right_note);
+        leftCol.append(p);
+      }
+      if (hasSummary) {
+        const p = document.createElement("p");
+        p.className = "wb-sec-summary";
+        renderInlineWithBoldAndMath(p, sec.summary);
+        leftCol.append(p);
+      }
+      body.append(leftCol, buildBoxesStack(boxes));
+      boxesPlaced = true;
+    } else if (sec.layout === "diagram_bullets_divider_note") {
+      if (hasSvg) {
+        const diag = document.createElement("div");
+        diag.className = "wb-sec-diagram";
+        const svgEl = mountSafeSvg(sec.diagram_svg, diag, animate, "wb-sec-svg");
+        if (svgEl && animate) sketchList.push(svgEl);
+        body.append(diag);
+      }
+      const midCol = document.createElement("div");
+      midCol.className = "wb-sec-mid";
+      if (hasBullets) midCol.append(buildBulletList(sec.bullets));
+      if (hasSummary) {
+        const p = document.createElement("p");
+        p.className = "wb-sec-summary";
+        renderInlineWithBoldAndMath(p, sec.summary);
+        midCol.append(p);
+      }
+      body.append(midCol);
+
+      if (hasRightBullets || hasRightNote || sec.right_heading) {
+        const divCol = document.createElement("div");
+        divCol.className = "wb-sec-divider-col";
+        if (sec.right_heading) {
+          const sh = document.createElement("h5");
+          sh.className = "wb-sub-underline";
+          sh.textContent = sec.right_heading;
+          divCol.append(sh);
+        }
+        if (hasRightBullets) divCol.append(buildBulletList(sec.right_bullets));
+        if (hasRightNote) {
+          const p = document.createElement("p");
+          p.className = "wb-sec-paragraph";
+          renderInlineWithBoldAndMath(p, sec.right_note);
+          divCol.append(p);
+        }
+        body.append(divCol);
+      }
+    } else if (sec.layout === "diagram_left_values_right") {
+      if (hasSvg) {
+        const diag = document.createElement("div");
+        diag.className = "wb-sec-diagram";
+        const svgEl = mountSafeSvg(sec.diagram_svg, diag, animate, "wb-sec-svg");
+        if (svgEl && animate) sketchList.push(svgEl);
+        body.append(diag);
+      }
+      const valCol = document.createElement("div");
+      valCol.className = "wb-sec-values";
+      if (sec.right_heading) {
+        const sh = document.createElement("h5");
+        sh.className = "wb-sub-underline";
+        sh.textContent = sec.right_heading;
+        valCol.append(sh);
+      }
+      const items = hasRightBullets ? sec.right_bullets : sec.bullets;
+      if (items.length) {
+        const ul = document.createElement("ul");
+        ul.className = "wb-value-list";
+        for (const item of items) {
+          const li = document.createElement("li");
+          renderInlineWithBoldAndMath(li, item);
+          ul.append(li);
+        }
+        valCol.append(ul);
+      }
+      if (hasRightNote) {
+        const p = document.createElement("p");
+        p.className = "wb-sec-paragraph";
+        renderInlineWithBoldAndMath(p, sec.right_note);
+        valCol.append(p);
+      }
+      body.append(valCol);
+    } else {
+      // diagram_left_note_right (default 2-col band)
+      if (hasSvg) {
+        const diag = document.createElement("div");
+        diag.className = "wb-sec-diagram";
+        const svgEl = mountSafeSvg(sec.diagram_svg, diag, animate, "wb-sec-svg");
+        if (svgEl && animate) sketchList.push(svgEl);
+        body.append(diag);
+      }
+      const noteCol = document.createElement("div");
+      noteCol.className = "wb-sec-note";
+      if (sec.right_heading) {
+        const sh = document.createElement("h5");
+        sh.className = "wb-sub-underline";
+        sh.textContent = sec.right_heading;
+        noteCol.append(sh);
+      }
+      if (hasRightNote) {
+        const p = document.createElement("p");
+        p.className = "wb-sec-paragraph";
+        renderInlineWithBoldAndMath(p, sec.right_note);
+        noteCol.append(p);
+      }
+      if (hasBullets) noteCol.append(buildBulletList(sec.bullets));
+      if (hasRightBullets) noteCol.append(buildBulletList(sec.right_bullets));
+      if (hasSummary) {
+        const p = document.createElement("p");
+        p.className = "wb-sec-summary";
+        renderInlineWithBoldAndMath(p, sec.summary);
+        noteCol.append(p);
+      }
+      body.append(noteCol);
+    }
+
+    secEl.append(body);
+    paperEl.append(secEl);
+  });
+
+  if (!boxesPlaced && boxes.length > 0) {
+    const boxRow = document.createElement("div");
+    boxRow.className = "wb-boxes-footer";
+    boxRow.append(buildBoxesStack(boxes));
+    paperEl.append(boxRow);
+  }
+}
+
 function appendLinesWithBullets(container, lines, paragraphClass) {
   let list = null;
   let paraBuf = [];
@@ -502,7 +797,7 @@ function appendLinesWithBullets(container, lines, paragraphClass) {
       flushPara();
       if (!list) {
         list = document.createElement("ul");
-        list.className = "wb-bullets";
+        list.className = "wb-bullet-list";
         container.append(list);
       }
       const li = document.createElement("li");
@@ -516,7 +811,7 @@ function appendLinesWithBullets(container, lines, paragraphClass) {
   flushPara();
 }
 
-function renderNotesBlock(notesMd) {
+function renderLegacyNotesBlock(notesMd) {
   const container = document.createElement("div");
   container.className = "whiteboard-notes";
   if (!notesMd) return container;
@@ -537,12 +832,14 @@ function renderNotesBlock(notesMd) {
       container.append(step);
     } else if (/^\*\*Key takeaway:\*\*/i.test(block)) {
       const box = document.createElement("div");
-      box.className = "wb-takeaway";
-      const label = document.createElement("strong");
-      label.textContent = "Key takeaway: ";
-      const text = document.createElement("span");
+      box.className = "wb-callout-box";
+      const h = document.createElement("h5");
+      h.className = "wb-box-heading";
+      h.textContent = "Conclusion:";
+      const text = document.createElement("p");
+      text.className = "wb-box-body";
       renderInlineWithBoldAndMath(text, block.replace(/^\*\*Key takeaway:\*\*\s*/i, ""));
-      box.append(label, text);
+      box.append(h, text);
       container.append(box);
     } else {
       appendLinesWithBullets(container, block.split(/\r?\n/), "wb-paragraph");
@@ -551,11 +848,23 @@ function renderNotesBlock(notesMd) {
   return container;
 }
 
+function buildEditingOverlay() {
+  const overlay = document.createElement("div");
+  overlay.className = "wb-editing-overlay";
+  overlay.setAttribute("role", "status");
+  overlay.setAttribute("aria-live", "polite");
+  const badge = document.createElement("span");
+  badge.className = "wb-editing-pill";
+  badge.textContent = "Rewriting handwritten notes live…";
+  overlay.append(badge);
+  return overlay;
+}
+
 function buildSheetElement(pageData, isLatest, animate = false, sketchList = []) {
   const busy = generating || Boolean(editingPageId);
   const isEditingThis = editingPageId === pageData.id;
   const inkState = getInkState(pageData.id);
-  const hasDiagram = Boolean((pageData.has_image && pageData.image_url) || pageData.diagram_svg);
+  const hasSections = Array.isArray(pageData.sections) && pageData.sections.length > 0;
 
   const sheet = document.createElement("article");
   sheet.className = "whiteboard-sheet" + (animate ? " is-fresh" : "") + (isEditingThis ? " is-editing" : "");
@@ -564,8 +873,9 @@ function buildSheetElement(pageData, isLatest, animate = false, sketchList = [])
     activePageId = pageData.id;
   });
 
+  // Quiet utility strip outside the cream paper margin.
   const header = document.createElement("header");
-  header.className = "wb-sheet-header";
+  header.className = "wb-sheet-toolbar";
 
   const left = document.createElement("div");
   left.className = "wb-sheet-meta";
@@ -589,44 +899,41 @@ function buildSheetElement(pageData, isLatest, animate = false, sketchList = [])
   const actions = document.createElement("div");
   actions.className = "wb-sheet-actions";
 
-  let clearInkBtn = null;
-  if (hasDiagram) {
-    const drawBtn = document.createElement("button");
-    drawBtn.type = "button";
-    drawBtn.className = "btn btn-sm wb-draw-btn" + (inkState.drawMode ? " active" : "");
-    drawBtn.textContent = inkState.drawMode ? "Drawing…" : "Draw on diagram";
+  const drawBtn = document.createElement("button");
+  drawBtn.type = "button";
+  drawBtn.className = "btn btn-sm wb-draw-btn" + (inkState.drawMode ? " active" : "");
+  drawBtn.textContent = inkState.drawMode ? "Drawing…" : "Draw on note";
+  drawBtn.setAttribute("aria-pressed", String(inkState.drawMode));
+  drawBtn.disabled = busy;
+  drawBtn.addEventListener("click", () => {
+    activePageId = pageData.id;
+    inkState.drawMode = !inkState.drawMode;
+    drawBtn.classList?.toggle?.("active", inkState.drawMode);
     drawBtn.setAttribute("aria-pressed", String(inkState.drawMode));
-    drawBtn.disabled = busy;
-    drawBtn.addEventListener("click", () => {
-      activePageId = pageData.id;
-      inkState.drawMode = !inkState.drawMode;
-      drawBtn.classList?.toggle?.("active", inkState.drawMode);
-      drawBtn.setAttribute("aria-pressed", String(inkState.drawMode));
-      drawBtn.textContent = inkState.drawMode ? "Drawing…" : "Draw on diagram";
-      inkState.canvas?.classList?.toggle?.("is-drawing", inkState.drawMode);
-    });
-    actions.append(drawBtn);
+    drawBtn.textContent = inkState.drawMode ? "Drawing…" : "Draw on note";
+    inkState.canvas?.classList?.toggle?.("is-drawing", inkState.drawMode);
+  });
+  actions.append(drawBtn);
 
-    clearInkBtn = document.createElement("button");
-    clearInkBtn.type = "button";
-    clearInkBtn.className = "btn btn-sm btn-ghost wb-clear-ink-btn";
-    clearInkBtn.textContent = "Clear mark";
-    clearInkBtn.hidden = inkState.strokes.length === 0;
-    clearInkBtn.disabled = busy;
-    clearInkBtn.addEventListener("click", () => {
-      inkState.strokes = [];
-      redrawInkCanvas(inkState.canvas, inkState.strokes);
-      clearInkBtn.hidden = true;
-      void notifyLiveContext(pageData.id);
-    });
-    actions.append(clearInkBtn);
-  }
+  const clearInkBtn = document.createElement("button");
+  clearInkBtn.type = "button";
+  clearInkBtn.className = "btn btn-sm btn-ghost wb-clear-ink-btn";
+  clearInkBtn.textContent = "Clear mark";
+  clearInkBtn.hidden = inkState.strokes.length === 0;
+  clearInkBtn.disabled = busy;
+  clearInkBtn.addEventListener("click", () => {
+    inkState.strokes = [];
+    redrawInkCanvas(inkState.canvas, inkState.strokes);
+    clearInkBtn.hidden = true;
+    void notifyLiveContext(pageData.id);
+  });
+  actions.append(clearInkBtn);
 
   const editOpen = editFormOpen.has(pageData.id) || inkState.strokes.length > 0;
   const editToggleBtn = document.createElement("button");
   editToggleBtn.type = "button";
   editToggleBtn.className = "btn btn-sm btn-ghost wb-edit-toggle-btn" + (editOpen ? " active" : "");
-  editToggleBtn.textContent = "Edit diagram";
+  editToggleBtn.textContent = "Edit note";
   editToggleBtn.disabled = busy;
   actions.append(editToggleBtn);
 
@@ -665,16 +972,9 @@ function buildSheetElement(pageData, isLatest, animate = false, sketchList = [])
     }
   });
   actions.append(delBtn);
-
   header.append(left, actions);
 
-  const titleEl = document.createElement("h3");
-  titleEl.className = "wb-sheet-title";
-  titleEl.textContent = pageData.title || `Deep explanation ${pageData.page_index}`;
-
-  sheet.append(header, titleEl);
-
-  // Build inline live-edit bar (shown on demand or once user circles on diagram).
+  // Compact inline edit bar between toolbar and notebook paper.
   const editBar = document.createElement("form");
   editBar.className = "wb-edit-bar";
   editBar.hidden = !editOpen;
@@ -683,8 +983,8 @@ function buildSheetElement(pageData, isLatest, animate = false, sketchList = [])
   editInput.type = "text";
   editInput.className = "wb-edit-input";
   editInput.placeholder = inkState.strokes.length
-    ? "Tell AI how to redraw the circled part (or speak live)…"
-    : "Tell AI how to edit or redraw this diagram (e.g., split DC & AC, highlight node A)…";
+    ? "Tell AI how to redraw or recalculate the red-circled section (or speak live)…"
+    : "Tell AI how to edit this handwritten page (e.g., redraw Section 3, use Rs = 100 kΩ)…";
   editInput.autocomplete = "off";
   editInput.disabled = busy;
 
@@ -712,41 +1012,53 @@ function buildSheetElement(pageData, isLatest, animate = false, sketchList = [])
     if (willOpen) editInput.focus?.();
   });
 
+  // Authentic cream notebook paper surface with royal-blue ballpoint ink.
+  const paper = document.createElement("div");
+  paper.className = "wb-notebook-paper";
+
   if (pageData.has_image && pageData.image_url) {
-    const figure = document.createElement("div");
-    figure.className = "wb-diagram-frame";
-    const stage = document.createElement("div");
-    stage.className = "wb-diagram-stage";
+    const titleEl = document.createElement("h3");
+    titleEl.className = "wb-paper-title";
+    titleEl.textContent = pageData.title || `Study notes ${pageData.page_index}`;
+    paper.append(titleEl);
     const img = document.createElement("img");
     img.className = "whiteboard-img";
     img.src = pageData.image_url;
-    img.alt = pageData.title || "AI whiteboard explanation diagram";
+    img.alt = pageData.title || "Handwritten AI study notebook sheet";
     img.loading = "lazy";
-    stage.append(img);
-    attachDiagramInk(stage, pageData, img, { clearInkBtn, editBar, editToggleBtn });
-    if (isEditingThis) stage.append(buildEditingOverlay());
-    figure.append(stage);
-    sheet.append(figure);
-  } else if (pageData.diagram_svg) {
-    const figure = document.createElement("div");
-    figure.className = "wb-diagram-frame";
-    const stage = document.createElement("div");
-    stage.className = "wb-diagram-stage";
-    const mountedSvg = mountSafeSvg(pageData.diagram_svg, stage, animate);
-    if (mountedSvg) {
-      if (animate) sketchList.push(mountedSvg);
-      attachDiagramInk(stage, pageData, mountedSvg, { clearInkBtn, editBar, editToggleBtn });
-      if (isEditingThis) stage.append(buildEditingOverlay());
-      figure.append(stage);
-      sheet.append(figure);
+    inkState.diagramEl = img;
+    paper.append(img);
+    if (pageData.notes_md) paper.append(renderLegacyNotesBlock(pageData.notes_md));
+  } else if (hasSections) {
+    const titleEl = document.createElement("h3");
+    titleEl.className = "wb-paper-title";
+    renderInlineWithBoldAndMath(titleEl, pageData.title || `Study notes ${pageData.page_index}`);
+    paper.append(titleEl);
+    renderNotebookSections(paper, pageData, animate, sketchList);
+  } else {
+    // Graceful legacy fallback inside the same cream blue-ink paper aesthetic.
+    const titleEl = document.createElement("h3");
+    titleEl.className = "wb-paper-title";
+    renderInlineWithBoldAndMath(titleEl, pageData.title || `Study notes ${pageData.page_index}`);
+    paper.append(titleEl);
+    if (pageData.diagram_svg) {
+      const legacyDiag = document.createElement("div");
+      legacyDiag.className = "wb-sec-diagram wb-legacy-diagram";
+      const svgEl = mountSafeSvg(pageData.diagram_svg, legacyDiag, animate);
+      if (svgEl) {
+        if (animate) sketchList.push(svgEl);
+        paper.append(legacyDiag);
+      }
+    }
+    if (pageData.notes_md) {
+      paper.append(renderLegacyNotesBlock(pageData.notes_md));
     }
   }
 
-  sheet.append(editBar);
+  attachPaperInk(paper, pageData, { clearInkBtn, editBar, editToggleBtn });
+  if (isEditingThis) paper.append(buildEditingOverlay());
 
-  if (pageData.notes_md) {
-    sheet.append(renderNotesBlock(pageData.notes_md));
-  }
+  sheet.append(header, editBar, paper);
 
   if (isLatest) {
     const footer = document.createElement("form");
@@ -755,7 +1067,7 @@ function buildSheetElement(pageData, isLatest, animate = false, sketchList = [])
     const followInput = document.createElement("input");
     followInput.type = "text";
     followInput.className = "wb-continue-input";
-    followInput.placeholder = "Need more explanation? Ask what to break down on the next page (optional)…";
+    followInput.placeholder = "Need another page below? Ask what to work through next (optional)…";
     followInput.autocomplete = "off";
     followInput.disabled = busy;
 
@@ -782,43 +1094,35 @@ function buildSheetElement(pageData, isLatest, animate = false, sketchList = [])
   return sheet;
 }
 
-function buildEditingOverlay() {
-  const overlay = document.createElement("div");
-  overlay.className = "wb-editing-overlay";
-  overlay.setAttribute("role", "status");
-  overlay.setAttribute("aria-live", "polite");
-  const badge = document.createElement("span");
-  badge.className = "wb-editing-pill";
-  badge.textContent = "Drawing live changes…";
-  overlay.append(badge);
-  return overlay;
-}
-
 function buildSkeletonElement(nextIndex) {
   const card = document.createElement("article");
   card.className = "whiteboard-sheet is-loading";
   card.setAttribute("aria-busy", "true");
 
+  const paper = document.createElement("div");
+  paper.className = "wb-notebook-paper wb-loading-paper";
+
   const badge = document.createElement("span");
-  badge.className = "badge badge-accent";
-  badge.textContent = `Sketching White page ${nextIndex}…`;
+  badge.className = "wb-loading-title";
+  badge.textContent = `Writing handwritten study sheet ${nextIndex}…`;
 
   const hint = document.createElement("p");
   hint.className = "wb-loading-label";
-  hint.textContent = "Drawing diagram and step-by-step notes on a fresh whiteboard page…";
+  hint.textContent = "Sketching blue-ink diagrams, worked steps, and conclusion boxes…";
 
   const box = document.createElement("div");
   box.className = "wb-loading-box";
 
   const lines = document.createElement("div");
   lines.className = "wb-loading-lines";
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     const bar = document.createElement("div");
     bar.className = "wb-loading-bar";
     lines.append(bar);
   }
 
-  card.append(badge, hint, box, lines);
+  paper.append(badge, hint, box, lines);
+  card.append(paper);
   return card;
 }
 
@@ -836,9 +1140,9 @@ function renderAll(freshPageId = null) {
     buildSheetElement(p, idx === pages.length - 1, p.id === freshPageId, sketchList),
   );
   wbStack.replaceChildren(...nodes);
-  for (const svgEl of sketchList) {
-    animateSvgSketch(svgEl);
-  }
+  sketchList.forEach((svgEl, idx) => {
+    animateSvgSketch(svgEl, idx * 280);
+  });
 }
 
 async function loadDocument(documentId) {
@@ -955,7 +1259,8 @@ async function editPage(pageId, instruction) {
   const prevUndo = undoSnapshots.get(pageId) || null;
   const hadPrevUndo = undoSnapshots.has(pageId);
 
-  const annotatedPart = await captureAnnotatedDiagram(pageId);
+  const targetSection = detectMarkedSection(pageId);
+  const annotatedPart = await captureAnnotatedDiagram(pageId, targetSection);
   const seq = loadSeq;
   editingPageId = pageId;
   activePageId = pageId;
@@ -963,17 +1268,22 @@ async function editPage(pageId, instruction) {
   renderAll();
 
   try {
-    const updated = await requestEditWhiteboardPage(docId, pageId, {
+    const payload = {
       instruction: trimmed,
       annotated_image_base64: annotatedPart?.inlineData?.data || null,
       annotated_image_mime: annotatedPart?.inlineData?.mimeType || "image/png",
-    });
+    };
+    if (targetSection !== null) payload.target_section = targetSection;
+
+    const updated = await requestEditWhiteboardPage(docId, pageId, payload);
     if (seq !== loadSeq || currentDocumentId !== docId) return null;
 
     undoSnapshots.set(pageId, {
       title: prior.title,
       notes_md: prior.notes_md,
       diagram_svg: prior.diagram_svg,
+      sections: Array.isArray(prior.sections) ? prior.sections : [],
+      boxes: Array.isArray(prior.boxes) ? prior.boxes : [],
       has_image: prior.has_image,
       image_url: prior.image_url,
     });
@@ -1014,11 +1324,18 @@ async function undoEdit(pageId) {
     editingPageId = pageId;
     renderAll();
     try {
-      const restored = await requestEditWhiteboardPage(docId, pageId, {
+      const restorePayload = {
         restore_title: snap.title,
         restore_notes_md: snap.notes_md,
         restore_diagram_svg: snap.diagram_svg,
-      });
+      };
+      if (Array.isArray(snap.sections) && snap.sections.length) {
+        restorePayload.restore_sections_json = JSON.stringify({
+          sections: snap.sections,
+          boxes: Array.isArray(snap.boxes) ? snap.boxes : [],
+        });
+      }
+      const restored = await requestEditWhiteboardPage(docId, pageId, restorePayload);
       if (seq !== loadSeq || currentDocumentId !== docId) return null;
       const curIdx = pages.findIndex(p => p.id === pageId);
       if (curIdx !== -1) pages[curIdx] = restored;
@@ -1052,7 +1369,7 @@ async function handleLiveToolCall(args = {}) {
     return { status: "error", message: "No document is open in the workspace yet." };
   }
   if (generating || editingPageId) {
-    return { status: "busy", message: "The whiteboard is currently drawing another update. Please try again in a moment." };
+    return { status: "busy", message: "The whiteboard is currently writing another update. Please try again in a moment." };
   }
 
   if (mode === "edit_current" && pages.length > 0) {

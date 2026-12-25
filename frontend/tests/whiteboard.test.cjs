@@ -302,3 +302,136 @@ test("whiteboard supports live in-place editPage, 1-click undoEdit, and Gemini L
   assert.equal(explainCalls.length, 2);
   assert.equal(explainCalls[1].payload.continue_from_page_id, "wb1");
 });
+
+test("whiteboard renders multi-section handwritten notebook layout with divider column, boxes, and structured undo", async () => {
+  const els = new Map();
+  const readerPane = makeNode("section", "reader-pane");
+  for (const id of [
+    "workspace",
+    "whiteboard-workspace",
+    "whiteboard-empty",
+    "whiteboard-stack",
+    "whiteboard-back-pdf-btn",
+    "mode-pdf-btn",
+    "mode-whiteboard-btn",
+    "whiteboard-count",
+    "selection-pill",
+  ]) {
+    els.set(id, makeNode("div", id));
+  }
+
+  const editCalls = [];
+  const samplePage = {
+    id: "nb1",
+    document_id: "doc77",
+    page_index: 1,
+    source_page: 2,
+    title: "Transistor Switch : Circuit diagram and operation with the load",
+    prompt: "Explain transistor switch",
+    notes_md: "Summary",
+    diagram_svg: '<svg viewBox="0 0 380 220"><line x1="10" y1="10" x2="100" y2="10"/></svg>',
+    sections: [
+      {
+        number: 1,
+        heading: "Given circuit (from the question):",
+        layout: "diagram_left_values_right",
+        diagram_svg: '<svg viewBox="0 0 380 220"><line x1="10" y1="10" x2="100" y2="10"/></svg>',
+        bullets: [],
+        right_heading: "Given values:",
+        right_bullets: ["$V_{CC} = 12\\,\\text{V}$", "$\\beta = 145$"],
+        right_note: "",
+        summary: "",
+      },
+      {
+        number: 3,
+        heading: "OFF state (Cutoff):",
+        layout: "diagram_bullets_divider_note",
+        diagram_svg: '<svg viewBox="0 0 380 220"><circle cx="90" cy="90" r="20"/></svg>',
+        bullets: ["$V_i < 0.5\\,\\text{V}$", "$I_B = 0$"],
+        right_heading: "",
+        right_bullets: [],
+        right_note: "Base-emitter junction is not forward biased.",
+        summary: "",
+      },
+      {
+        number: 5,
+        heading: "Power dissipation:",
+        layout: "notes_left_boxes_right",
+        diagram_svg: "",
+        bullets: ["$P \\approx 0$ in cutoff"],
+        right_heading: "",
+        right_bullets: [],
+        right_note: "",
+        summary: "Load receives almost all the power.",
+      },
+    ],
+    boxes: [
+      { heading: "Conclusion:", body: "Almost zero power loss.", bullets: [] },
+      { heading: "Remark:", body: "", bullets: ["Required $V_i \\approx 23\\,\\text{V}$."] },
+    ],
+    has_image: false,
+    image_url: null,
+    created_at: 1700000100,
+  };
+
+  function walkClasses(node, set = new Set()) {
+    if (!node) return set;
+    for (const c of String(node.className || "").split(/\s+/).filter(Boolean)) set.add(c);
+    for (const child of node.children || []) walkClasses(child, set);
+    return set;
+  }
+
+  const sandbox = vm.createContext({
+    document: {
+      getElementById: id => els.get(id) || null,
+      querySelector: sel => (sel === ".reader-pane" ? readerPane : null),
+      createElement: tag => makeNode(tag),
+      importNode: node => node,
+    },
+    DOMParser: class {
+      parseFromString() {
+        return { documentElement: { nodeName: "svg", classList: { add() {}, remove() {} } } };
+      }
+    },
+    viewer: { documentId: "doc77", docType: "pdf", currentPage: 2, pageReady: true, setPage() {} },
+    watcher: {
+      hidePill() {},
+      contextSnapshot: () => ({ selection: "", mark: null }),
+      imageForBounds: () => ({ inlineData: { mimeType: "image/jpeg", data: "YWJj" } }),
+    },
+    renderMathIntoElement: (el, text) => { el.textContent = text; },
+    listWhiteboardPages: async () => [samplePage],
+    requestExplainDeeply: async () => samplePage,
+    requestEditWhiteboardPage: async (_docId, pageId, payload) => {
+      editCalls.push({ pageId, payload });
+      if (payload.restore_sections_json) {
+        const parsed = JSON.parse(payload.restore_sections_json);
+        return { ...samplePage, sections: parsed.sections, boxes: parsed.boxes };
+      }
+      return { ...samplePage, title: "Updated Switch Sheet", sections: [samplePage.sections[0]], boxes: [] };
+    },
+    deleteWhiteboardPage: async () => {},
+  });
+
+  const source = fs.readFileSync(path.join(__dirname, "../assets/js/whiteboard.js"), "utf8")
+    .replace(/^import .*;\r?\n/gm, "")
+    .replace("export const whiteboard", "const whiteboard");
+  vm.runInContext(source, sandbox);
+
+  await vm.runInContext('whiteboard.loadDocument("doc77")', sandbox);
+  const stack = els.get("whiteboard-stack");
+  const classes = walkClasses(stack);
+  assert.ok(classes.has("wb-notebook-paper"), "expected cream handwritten notebook paper container");
+  assert.ok(classes.has("wb-paper-title"), "expected underlined handwritten page title");
+  assert.ok(classes.has("layout-diagram_left_values_right"), "expected Section 1 diagram+values layout");
+  assert.ok(classes.has("layout-diagram_bullets_divider_note"), "expected 3-column divider layout");
+  assert.ok(classes.has("wb-sec-divider-col"), "expected vertical blue pen divider column");
+  assert.ok(classes.has("layout-notes_left_boxes_right"), "expected final section + boxes layout");
+  assert.ok(classes.has("wb-callout-box"), "expected blue-bordered Conclusion/Remark boxes");
+
+  await vm.runInContext('whiteboard.editPage("nb1", "Revise Section 3")', sandbox);
+  const restored = await vm.runInContext('whiteboard.undoEdit("nb1")', sandbox);
+  assert.equal(restored.sections.length, 3);
+  assert.equal(restored.boxes.length, 2);
+  assert.ok(editCalls[1].payload.restore_sections_json, "Undo must persist restore_sections_json");
+});

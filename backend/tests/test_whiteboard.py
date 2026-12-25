@@ -371,3 +371,129 @@ def test_whiteboard_patch_edit_restore_validation_and_idempotent_ids(wb_clients,
     assert restored["title"] == "Initial FET Circuit"
     assert "script" not in restored["diagram_svg"].lower()
     assert f"{prefix}{prefix}" not in restored["diagram_svg"]
+
+
+def test_whiteboard_multi_section_handwritten_notebook_sanitizes_each_svg_and_restores(wb_clients, monkeypatch):
+    client_a, _ = wb_clients
+    _register(client_a, "notebook@example.com")
+    doc_id = _upload(client_a, text="Transistor Switch Vcc=12V Rs=600k Rc=1.5k RE=1.5k beta=145")["document_id"]
+
+    seen_prompts = []
+
+    def fake_transport(request):
+        body = json.loads(request.content)
+        seen_prompts.append(body["contents"][0]["parts"][0]["text"])
+        if len(seen_prompts) == 1:
+            payload = {
+                "title": "Transistor Switch : Circuit diagram and operation with the load",
+                "sections": [
+                    {
+                        "number": 1,
+                        "heading": "Given circuit (from the question):",
+                        "layout": "diagram_left_values_right",
+                        "diagram_svg": (
+                            '<svg viewBox="0 0 380 220" onload="evil()">'
+                            '<defs><marker id="arrow"><path d="M0,0 L6,3 L0,6 Z"/></marker></defs>'
+                            '<line x1="20" y1="20" x2="120" y2="20" stroke="#23469e" marker-end="url(#arrow)"/>'
+                            '<script>alert(1)</script></svg>'
+                        ),
+                        "right_heading": "Given values:",
+                        "right_bullets": ["$V_{CC} = 12\\,\\text{V}$", "$R_S = 600\\,\\text{k}\\Omega$"],
+                    },
+                    {
+                        "number": 3,
+                        "heading": "OFF state (Cutoff):",
+                        "layout": "diagram_bullets_divider_note",
+                        "diagram_svg": (
+                            '<svg viewBox="0 0 380 220">'
+                            '<defs><marker id="arrow"><path d="M0,0 L6,3 L0,6 Z"/></marker></defs>'
+                            '<circle cx="120" cy="110" r="24" stroke="#23469e" fill="none" marker-end="url(#arrow)"/>'
+                            '</svg>'
+                        ),
+                        "bullets": ["$V_i < 0.5\\,\\text{V}$", "$I_B = 0$"],
+                        "right_note": "The base-emitter junction is not forward biased.",
+                    },
+                    {
+                        "number": 5,
+                        "heading": "Power dissipation:",
+                        "layout": "notes_left_boxes_right",
+                        "diagram_svg": "",
+                        "bullets": ["$P \\approx 0$ in cutoff"],
+                        "summary": "The load receives almost all the power.",
+                    },
+                ],
+                "boxes": [
+                    {"heading": "Conclusion:", "body": "Switching uses almost zero power.", "bullets": []},
+                    {"heading": "Remark:", "body": "", "bullets": ["$V_i \\approx 23\\,\\text{V}$ for ON state."]},
+                ],
+            }
+        else:
+            assert "Section #3" in seen_prompts[-1]
+            payload = {
+                "title": "Transistor Switch : Revised OFF State",
+                "sections": [
+                    {
+                        "number": 3,
+                        "heading": "OFF state (Cutoff — Revised):",
+                        "layout": "diagram_bullets_divider_note",
+                        "diagram_svg": '<svg viewBox="0 0 380 220"><rect x="20" y="20" width="80" height="40" stroke="#23469e" fill="none"/></svg>',
+                        "bullets": ["$I_C \\approx I_{CEO}$"],
+                        "right_note": "Leakage only.",
+                    }
+                ],
+                "boxes": [{"heading": "Conclusion:", "body": "Revised conclusion.", "bullets": []}],
+            }
+        return httpx.Response(
+            200,
+            json={"candidates": [{"content": {"parts": [{"text": json.dumps(payload)}]}}]},
+        )
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        whiteboard_service.httpx,
+        "AsyncClient",
+        lambda **kw: real_client(**kw, transport=httpx.MockTransport(fake_transport)),
+    )
+
+    resp = client_a.post(f"/api/documents/{doc_id}/whiteboard/explain", json={"source_page": 1})
+    assert resp.status_code == 201, resp.text
+    page = resp.json()
+    pid = page["id"]
+    assert len(page["sections"]) == 3
+    assert len(page["boxes"]) == 2
+    assert page["boxes"][0]["heading"] == "Conclusion:"
+    # Per-section SVG IDs are uniquely namespaced & scripts stripped.
+    svg1 = page["sections"][0]["diagram_svg"]
+    svg2 = page["sections"][1]["diagram_svg"]
+    assert "script" not in svg1.lower() and "onload" not in svg1.lower()
+    assert f'id="wb_{pid}_s1_arrow"' in svg1
+    assert f'id="wb_{pid}_s2_arrow"' in svg2
+    assert page["diagram_svg"] == svg1
+
+    # Targeted section edit forwards target_section to Gemini and updates in place.
+    edited = client_a.patch(
+        f"/api/documents/{doc_id}/whiteboard/{pid}",
+        json={"instruction": "Simplify Section 3", "target_section": 3},
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["sections"][0]["heading"] == "OFF state (Cutoff — Revised):"
+
+    # Undo restore with restore_sections_json restores all 3 sections and sanitizes SVGs.
+    undo_resp = client_a.patch(
+        f"/api/documents/{doc_id}/whiteboard/{pid}",
+        json={
+            "restore_title": page["title"],
+            "restore_sections_json": json.dumps({
+                "sections": [
+                    {**page["sections"][0], "diagram_svg": page["sections"][0]["diagram_svg"] + "<script>bad()</script>"},
+                    *page["sections"][1:],
+                ],
+                "boxes": page["boxes"],
+            }),
+        },
+    )
+    assert undo_resp.status_code == 200, undo_resp.text
+    undone = undo_resp.json()
+    assert len(undone["sections"]) == 3
+    assert len(undone["boxes"]) == 2
+    assert "script" not in undone["sections"][0]["diagram_svg"].lower()

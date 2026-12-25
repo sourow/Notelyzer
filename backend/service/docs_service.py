@@ -35,8 +35,8 @@ DEFAULT_SECTIONS: tuple[dict[str, Any], ...] = (
         "subtitle": "YC-Style Product Overview",
         "body": (
             "Notelyzer is a personal study workspace where students open a PDF or photo of their notes, "
-            "circle a confusing step, and talk or type with a live AI tutor grounded in the exact page, "
-            "selection, and mark in view."
+            "circle a confusing step, talk or type with a live AI tutor grounded in the exact page and mark "
+            "in view, and generate editable handwritten blue-ink study sheets right beside the document."
         ),
         "sort_order": 1,
     },
@@ -49,20 +49,22 @@ DEFAULT_SECTIONS: tuple[dict[str, Any], ...] = (
             "page coordinates.\n\n"
             "• Voice tutors frequently interrupt while students are still reading or circling a step.\n"
             "• Scanned worksheets and multi-page PDFs force learners to re-explain where they are.\n"
-            "• Students rarely get clear control over deleting stored uploads, history, or study memory."
+            "• Text-only AI answers rarely match the visual diagrams and step-by-step notebook layout students actually study from."
         ),
         "sort_order": 2,
     },
     {
         "slug": "solution",
         "title": "The Solution",
-        "subtitle": "Silent evidence capture paired with live tutoring",
+        "subtitle": "Silent evidence capture paired with live tutoring & handwritten White pages",
         "body": (
-            "Notelyzer keeps the document, ink marks, and AI tutor on one continuous screen.\n\n"
-            "• Selecting text, drawing with the pen or highlighter, undoing, and turning pages update "
-            "workspace context quietly without triggering unsolicited replies.\n"
-            "• Asking a question or speaking over Gemini Live automatically binds the visible page JPEG, "
-            "nearby extracted text, selection, and composite ink crop to that single turn."
+            "Notelyzer keeps the continuous-scroll document, per-page ink marks, AI tutor, and visual notebook on one calm workspace.\n\n"
+            "• Selecting text, drawing with the pen or highlighter, undoing, and scrolling update workspace "
+            "context quietly (450 ms scroll debounce) without triggering unsolicited replies.\n"
+            "• Asking a question or speaking over Gemini Live binds the visible page image, nearby text, "
+            "selection, composite ink crop, and 5-chat study memory to that turn.\n"
+            "• Clicking Explain deeply (or asking aloud) generates a structured royal-blue ballpoint handwritten "
+            "study sheet with progressive SVG sketching, full-sheet red-pen markup, live voice/typed editing, and 1-click Undo."
         ),
         "sort_order": 3,
     },
@@ -71,11 +73,11 @@ DEFAULT_SECTIONS: tuple[dict[str, Any], ...] = (
         "title": "Product Capabilities",
         "subtitle": "What works right now in this repository",
         "body": (
-            "• Private account authentication (PBKDF2-SHA256 + opaque HttpOnly sessions).\n"
-            "• PDF, JPEG, PNG, and WebP upload up to 50 MB stored as 1 MiB SHA-256 chunks in SQLite.\n"
-            "• Vendored PDF.js 4.10.38 reader with crisp zoom, touch text selection, and normalized ink.\n"
-            "• Gemini Live voice & typed tutoring using single-use constrained ephemeral tokens.\n"
-            "• Optional loopback Ollama pilots for exact-offset source lookups and 5-chat study memory."
+            "• Private accounts (PBKDF2-SHA256 + opaque HttpOnly cookies) with a collapsible Study Sessions sidebar and persistent chat history.\n"
+            "• PDF, JPEG, PNG, and WebP upload up to 50 MB stored as 1 MiB SHA-256 chunks in WAL SQLite.\n"
+            "• Continuous vertical PDF.js 4.10.38 stack with lazy virtualization, smooth zoom, touch selection, and per-page ink persistence.\n"
+            "• Handwritten Blue-Ink White Page mode (PDF | White page): 4–5 section cream notebook sheets with offline Kalam font, XML-sanitized blue-ink SVGs, KaTeX math, Conclusion/Remark boxes, stacked follow-up pages, red-pen Draw on note, and live Gemini voice editing.\n"
+            "• Gemini Live voice & typed tutoring via single-use constrained tokens + fine-tuned loopback Ollama (study-evidence:latest) for exact-offset source lookups and 5-chat rolling study memory."
         ),
         "sort_order": 4,
     },
@@ -84,8 +86,8 @@ DEFAULT_SECTIONS: tuple[dict[str, Any], ...] = (
         "title": "Who It Serves",
         "subtitle": "Focused initially on STEM & exam-prep learners",
         "body": (
-            "Students working through dense PDF lecture decks, problem sets, lab manuals, and photographed "
-            "handwritten derivations benefit most from spatially grounded explanations.\n\n"
+            "Students working through dense PDF lecture decks, circuit/physics problem sets, lab manuals, and photographed "
+            "handwritten derivations benefit most from spatially grounded tutoring and visual study sheets.\n\n"
             "The same document-first pattern expands naturally to independent learners, tutoring centers, "
             "and technical teams reviewing annotated specs."
         ),
@@ -94,14 +96,13 @@ DEFAULT_SECTIONS: tuple[dict[str, Any], ...] = (
     {
         "slug": "traction",
         "title": "Benchmark & Evidence",
-        "subtitle": "Measured laptop pilot results (26 unseen test cases)",
+        "subtitle": "Measured local fine-tuning pilot (LiquidAI LFM2.5-1.2B-Instruct)",
         "body": (
-            "Optional local term extraction uses fine-tuned LiquidAI LFM2.5-1.2B-Instruct (LoRA, 3 epochs, "
-            "Q4_K_M quantization) running on loopback Ollama.\n\n"
-            "• Overall accuracy: 21/26 (80.77%) vs. 1/26 (3.85%) matched base model.\n"
-            "• Abstentions: 12/12 (100%) on responses with no named term.\n"
-            "• Term recall: 9/14 (64.29%) with 0 invalid/incomplete outputs.\n"
-            "• Median CPU inference: 1.151 s — preliminary pilot sample; percentages reflect 26 cases."
+            "Optional local AI runs our multi-task fine-tuned LiquidAI LFM2.5-1.2B-Instruct (LoRA, Q4_K_M, "
+            "Round 4 Epoch 2) on loopback Ollama as study-evidence:latest.\n\n"
+            "• Term extraction pilot (26 unseen cases): 21/26 (80.77%) vs. 1/26 (3.85%) base model; 12/12 (100%) clean abstentions; 0 invalid outputs; 1.151 s median CPU inference.\n"
+            "• Round 4 multi-task upgrade: adds strict 4-line rolling 5-chat conversation memory (Topics / Struggles / Resolved / Next) persisted per document in SQLite.\n"
+            "• Live White Page engine: Gemini 3 Flash Preview generates 5-section handwritten blue-ink study sheets with sanitized SVGs and KaTeX math in ~10–12 s."
         ),
         "sort_order": 6,
     },
@@ -110,10 +111,10 @@ DEFAULT_SECTIONS: tuple[dict[str, Any], ...] = (
         "title": "Operating Model",
         "subtitle": "Lean local-first architecture with clear unit economics",
         "body": (
-            "Account storage, chunking, PDF rendering, and optional local term/memory models run on minimal "
+            "Account storage, chunking, PDF rendering, handwriting fonts, and optional local term/memory models run on minimal "
             "compute with SQLite WAL persistence.\n\n"
-            "• Free tier: local reader, annotations, and persistent document library.\n"
-            "• Pro / Study tier: metered Gemini Live voice tutoring and extended document memory.\n"
+            "• Free tier: local continuous-scroll reader, per-page annotations, and persistent document library.\n"
+            "• Pro / Study tier: Gemini Live voice tutoring, handwritten White page generation & live editing, and rolling memory.\n"
             "• Campus / Team tier: shared workspaces with admin-controlled documentation & retention."
         ),
         "sort_order": 7,
@@ -123,10 +124,10 @@ DEFAULT_SECTIONS: tuple[dict[str, Any], ...] = (
         "title": "Roadmap",
         "subtitle": "Next steps beyond the current single-workspace build",
         "body": (
-            "• Expand local term-extraction and study-memory evaluations beyond the initial 26-case pilot.\n"
+            "• One-click PDF / PNG export for multi-page handwritten White page notebooks.\n"
+            "• Expand local term-extraction and 5-chat study-memory benchmarks beyond the initial pilot.\n"
             "• Add optional OCR indexing for handwritten photos and scanned problem sets.\n"
-            "• Support multi-document notebooks, citation history search, and exportable study summaries.\n"
-            "• Keep private user documents strictly isolated from public hubs and logs."
+            "• Support cross-document search and keep private user documents strictly isolated from public hubs and logs."
         ),
         "sort_order": 8,
     },
@@ -677,11 +678,14 @@ def collect_live_snapshot(app: FastAPI, started_at: float | None = None) -> dict
         term_hints_count = int(
             connection.execute("SELECT COUNT(*) FROM term_hints").fetchone()[0]
         )
+        whiteboard_pages_count = int(
+            connection.execute("SELECT COUNT(*) FROM whiteboard_pages").fetchone()[0]
+        )
         team_count = int(
             connection.execute("SELECT COUNT(*) FROM docs_team").fetchone()[0]
         )
 
-        # Privacy rule: never select email, filename, text, content, or memory summary here.
+        # Privacy rule: never select email, filename, text, content, memory summary, or whiteboard notes/SVGs here.
         admin_events = connection.execute(
             "SELECT event_type, summary, created_at FROM docs_events ORDER BY created_at DESC LIMIT 12"
         ).fetchall()
@@ -691,6 +695,10 @@ def collect_live_snapshot(app: FastAPI, started_at: float | None = None) -> dict
         ).fetchall()
         mem_events = connection.execute(
             "SELECT turn_count, updated_at FROM document_memory ORDER BY updated_at DESC LIMIT 8"
+        ).fetchall()
+        wb_events = connection.execute(
+            "SELECT page_index, source_page, created_at FROM whiteboard_pages "
+            "ORDER BY created_at DESC LIMIT 8"
         ).fetchall()
 
     events: list[dict[str, Any]] = []
@@ -719,6 +727,15 @@ def collect_live_snapshot(app: FastAPI, started_at: float | None = None) -> dict
             "created_at": format_iso_utc(datetime.fromtimestamp(row["updated_at"], tz=timezone.utc)),
             "_ts": float(row["updated_at"]),
         })
+    for row in wb_events:
+        p_idx = int(row["page_index"])
+        src_p = int(row["source_page"])
+        events.append({
+            "type": "whiteboard_created",
+            "summary": f"Handwritten white page #{p_idx} generated (from PDF p.{src_p})",
+            "created_at": format_iso_utc(datetime.fromtimestamp(row["created_at"], tz=timezone.utc)),
+            "_ts": float(row["created_at"]),
+        })
     events.sort(key=lambda item: item["_ts"], reverse=True)
     sanitized_events = [
         {"type": e["type"], "summary": e["summary"], "created_at": e["created_at"]}
@@ -734,11 +751,15 @@ def collect_live_snapshot(app: FastAPI, started_at: float | None = None) -> dict
             "memory_summaries_count": memory_count,
             "tutor_turns_count": turns_count,
             "term_hints_count": term_hints_count,
+            "whiteboard_pages_count": whiteboard_pages_count,
             "team_count": team_count,
             "db_size_bytes": _db_file_size(),
         },
         "runtime": {
             "gemini_configured": bool(settings.GEMINI_API_KEY),
+            "whiteboard_model": settings.WHITEBOARD_MODEL,
+            "whiteboard_image_model_configured": bool(settings.WHITEBOARD_IMAGE_MODEL.strip()),
+            "whiteboard_timeout_seconds": settings.WHITEBOARD_TIMEOUT_SECONDS,
             "local_evidence_enabled": settings.LOCAL_EVIDENCE_ENABLED,
             "local_term_helper_enabled": settings.LOCAL_TERM_HELPER_ENABLED,
             "local_memory_enabled": settings.LOCAL_MEMORY_ENABLED,

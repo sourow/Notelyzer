@@ -149,6 +149,7 @@ CREATE TABLE IF NOT EXISTS whiteboard_pages (
     prompt TEXT NOT NULL,
     notes_md TEXT NOT NULL DEFAULT '',
     diagram_svg TEXT NOT NULL DEFAULT '',
+    sections_json TEXT NOT NULL DEFAULT '',
     image_blob BLOB,
     image_mime TEXT,
     created_at REAL NOT NULL
@@ -250,11 +251,16 @@ def _upgrade_auth_schema(connection):
             prompt TEXT NOT NULL,
             notes_md TEXT NOT NULL DEFAULT '',
             diagram_svg TEXT NOT NULL DEFAULT '',
+            sections_json TEXT NOT NULL DEFAULT '',
             image_blob BLOB,
             image_mime TEXT,
             created_at REAL NOT NULL
         )"""
     )
+    if "sections_json" not in _table_columns(connection, "whiteboard_pages"):
+        connection.execute(
+            "ALTER TABLE whiteboard_pages ADD COLUMN sections_json TEXT NOT NULL DEFAULT ''"
+        )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_whiteboard_doc ON whiteboard_pages(document_id, page_index)"
     )

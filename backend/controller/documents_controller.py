@@ -324,9 +324,11 @@ async def edit_whiteboard_page(
             instruction=req.instruction,
             annotated_image_base64=req.annotated_image_base64,
             annotated_image_mime=req.annotated_image_mime,
+            target_section=req.target_section,
             restore_title=req.restore_title,
             restore_notes_md=req.restore_notes_md,
             restore_diagram_svg=req.restore_diagram_svg,
+            restore_sections_json=req.restore_sections_json,
             user_id=user["id"],
         )
     except FileNotFoundError:
