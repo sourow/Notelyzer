@@ -91,11 +91,56 @@ def load_document(document_id, max_bytes=None, *, user_id):
         return _document_payload(connection, row, max_bytes)
 
 
+def document_exists(document_id, *, user_id):
+    """Return True when the document is owned by user_id and active."""
+    with db.transaction() as connection:
+        row = connection.execute(
+            "SELECT 1 FROM documents WHERE id=? AND user_id=? AND status='active'",
+            (document_id, user_id),
+        ).fetchone()
+    return row is not None
+
+
+def list_documents(*, user_id):
+    """List owned active persistent study sessions with memory status."""
+    with db.transaction() as connection:
+        rows = connection.execute(
+            """SELECT d.id, d.filename, d.doc_type, d.page_count,
+                      d.created_at, d.last_access_at,
+                      m.turn_count AS memory_turn_count,
+                      m.updated_at AS memory_updated_at,
+                      (m.summary IS NOT NULL AND length(trim(m.summary)) > 0) AS has_memory
+               FROM documents d
+               LEFT JOIN document_memory m ON m.document_id = d.id
+               WHERE d.user_id = ? AND d.persistent = 1 AND d.status = 'active'
+               ORDER BY d.last_access_at DESC, d.created_at DESC, d.rowid DESC""",
+            (user_id,),
+        ).fetchall()
+    return [
+        {
+            "document_id": row["id"],
+            "filename": row["filename"],
+            "doc_type": row["doc_type"],
+            "page_count": int(row["page_count"]),
+            "created_at": float(row["created_at"]),
+            "last_access_at": float(row["last_access_at"]),
+            "has_memory": bool(row["has_memory"]),
+            "memory_turn_count": int(row["memory_turn_count"] or 0),
+            "memory_updated_at": (
+                float(row["memory_updated_at"])
+                if row["memory_updated_at"] is not None
+                else None
+            ),
+        }
+        for row in rows
+    ]
+
+
 def current_document(*, user_id):
     with db.transaction() as connection:
         row = connection.execute(
             "SELECT * FROM documents WHERE user_id=? AND persistent=1 AND status='active' "
-            "ORDER BY created_at DESC, rowid DESC LIMIT 1", (user_id,),
+            "ORDER BY last_access_at DESC, created_at DESC, rowid DESC LIMIT 1", (user_id,),
         ).fetchone()
         return _document_payload(connection, row) if row is not None else None
 
@@ -195,7 +240,7 @@ def _append_turns(document_id, turns, session_id, user_id):
             "VALUES (?, ?, ?, ?, ?, ?)",
             [(document_id, session_id, role, content, key, now) for role, content, key in turns],
         )
-        keep = settings.HISTORY_TURNS * 2
+        keep = max(settings.HISTORY_TURNS * 2, 40)
         connection.execute(
             """DELETE FROM tutor_turns
             WHERE document_id=? AND session_id IS ? AND id NOT IN (

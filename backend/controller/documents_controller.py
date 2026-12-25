@@ -11,7 +11,8 @@ from config import settings
 from controller.auth_controller import require_user
 from models.memory import MemoryResponse, MemoryUpdateRequest
 from models.passage import PassageRequest, PassageResult
-from service import document_repository, memory_service, passage_service
+from models.tutor import TurnExchangeRequest
+from service import document_repository, document_service, memory_service, passage_service
 from service.document_service import (
     DocumentError,
     detect_type,
@@ -27,6 +28,12 @@ _ACCEPTED = {"pdf", "jpeg", "png", "webp"}
 
 def _max_bytes() -> int:
     return settings.MAX_UPLOAD_MB * 1024 * 1024
+
+
+@router.get("/api/documents")
+def list_documents(response: Response, user: dict = Depends(require_user)):
+    response.headers["Cache-Control"] = "no-store"
+    return {"documents": document_repository.list_documents(user_id=user["id"])}
 
 
 @router.post("/api/documents/upload")
@@ -57,6 +64,25 @@ async def upload(file: UploadFile = File(...), user: dict = Depends(require_user
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/api/documents/current")
+def current_document(response: Response, user: dict = Depends(require_user)):
+    metadata = document_repository.current_document(user_id=user["id"])
+    if metadata is None:
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+    response.headers["Cache-Control"] = "no-store"
+    return metadata
+
+
+@router.get("/api/documents/{document_id}")
+def get_document(document_id: str, response: Response, user: dict = Depends(require_user)):
+    try:
+        metadata = document_service.load_document(document_id, user_id=user["id"])
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    response.headers["Cache-Control"] = "no-store"
+    return metadata
+
+
 @router.get("/api/documents/{document_id}/file")
 def get_file(document_id: str, user: dict = Depends(require_user)):
     metadata = document_repository.source_metadata(document_id, user_id=user["id"])
@@ -78,21 +104,41 @@ def get_file(document_id: str, user: dict = Depends(require_user)):
     )
 
 
-@router.get("/api/documents/current")
-def current_document(response: Response, user: dict = Depends(require_user)):
-    metadata = document_repository.current_document(user_id=user["id"])
-    if metadata is None:
-        return Response(status_code=204, headers={"Cache-Control": "no-store"})
-    response.headers["Cache-Control"] = "no-store"
-    return metadata
-
-
 @router.delete("/api/documents/{document_id}")
 def delete_file(document_id: str, user: dict = Depends(require_user)):
     if document_repository.source_metadata(document_id, user_id=user["id"]) is None:
         raise HTTPException(status_code=404, detail="Document not found")
     document_repository.delete_document(document_id, user_id=user["id"])
     return Response(status_code=204)
+
+
+@router.get("/api/documents/{document_id}/turns")
+def get_turns(document_id: str, response: Response, user: dict = Depends(require_user)):
+    if not document_repository.document_exists(document_id, user_id=user["id"]):
+        raise HTTPException(status_code=404, detail="Document not found")
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        "turns": document_repository.get_history(
+            document_id, limit=40, user_id=user["id"]
+        )
+    }
+
+
+@router.post("/api/documents/{document_id}/turns", status_code=204)
+def save_turns(
+    document_id: str,
+    req: TurnExchangeRequest,
+    request: Request,
+    user: dict = Depends(require_user),
+):
+    require_same_origin(request)
+    try:
+        document_repository.append_exchange(
+            document_id, req.question, req.answer, user_id=user["id"]
+        )
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/api/documents/{document_id}/supporting-passage", response_model=PassageResult)
