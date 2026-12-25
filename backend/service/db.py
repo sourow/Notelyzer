@@ -139,6 +139,21 @@ CREATE TABLE IF NOT EXISTS docs_events (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_docs_events_created ON docs_events(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS whiteboard_pages (
+    id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    page_index INTEGER NOT NULL,
+    source_page INTEGER NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    prompt TEXT NOT NULL,
+    notes_md TEXT NOT NULL DEFAULT '',
+    diagram_svg TEXT NOT NULL DEFAULT '',
+    image_blob BLOB,
+    image_mime TEXT,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_whiteboard_doc ON whiteboard_pages(document_id, page_index);
 """
 _initialized: set[Path] = set()
 
@@ -224,6 +239,24 @@ def _upgrade_auth_schema(connection):
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_docs_events_created ON docs_events(created_at DESC)"
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS whiteboard_pages (
+            id TEXT PRIMARY KEY,
+            document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+            page_index INTEGER NOT NULL,
+            source_page INTEGER NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            prompt TEXT NOT NULL,
+            notes_md TEXT NOT NULL DEFAULT '',
+            diagram_svg TEXT NOT NULL DEFAULT '',
+            image_blob BLOB,
+            image_mime TEXT,
+            created_at REAL NOT NULL
+        )"""
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_whiteboard_doc ON whiteboard_pages(document_id, page_index)"
     )
 
     if not claim_migration(connection, "schema:document-ownership-v1"):

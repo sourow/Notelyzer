@@ -35,9 +35,44 @@ _PASSAGE_TOOL = {
     },
 }
 
+_WHITEBOARD_TOOL = {
+    "name": "update_whiteboard",
+    "description": (
+        "Draw, redraw, or edit the active White page diagram in place, or sketch a new "
+        "White page visual explanation sheet below the current one."
+    ),
+    "parameters": {
+        "type": "OBJECT",
+        "properties": {
+            "mode": {
+                "type": "STRING",
+                "enum": ["edit_current", "new_page"],
+                "description": (
+                    "Use 'edit_current' to redraw or modify the currently active White page in place "
+                    "(especially when the student points to or circles part of the diagram). "
+                    "Use 'new_page' to create a fresh White page below with a new diagram or worked example."
+                ),
+            },
+            "instruction": {
+                "type": "STRING",
+                "description": (
+                    "Clear visual editing or drawing instructions describing exactly what to redraw, "
+                    "change, label, highlight, or add on the whiteboard (1–1500 characters)."
+                ),
+            },
+        },
+        "required": ["mode", "instruction"],
+    },
+}
+
 
 @router.post("/api/voice/live-token")
-def live_token(request: Request, response: Response, document_evidence: bool = False) -> dict:
+def live_token(
+    request: Request,
+    response: Response,
+    document_evidence: bool = False,
+    whiteboard_live: bool = False,
+) -> dict:
     """Issue one short-lived browser credential for the Live tutor."""
     if request.headers.get("sec-fetch-site") == "cross-site":
         raise HTTPException(403, "Open the tutor on the workspace site")
@@ -64,17 +99,34 @@ def live_token(request: Request, response: Response, document_evidence: bool = F
         },
     }
     enable_tool = settings.LOCAL_EVIDENCE_ENABLED and document_evidence
-    if enable_tool or (document_evidence and settings.LOCAL_MEMORY_ENABLED):
+    enable_whiteboard_tool = bool(whiteboard_live)
+    if enable_tool or enable_whiteboard_tool or (document_evidence and settings.LOCAL_MEMORY_ENABLED):
         require_same_origin(request)
+    setup = payload["bidiGenerateContentSetup"]
+    declarations = []
     if enable_tool:
-        setup = payload["bidiGenerateContentSetup"]
-        setup["tools"] = [{"functionDeclarations": [_PASSAGE_TOOL]}]
+        declarations.append(_PASSAGE_TOOL)
+    if enable_whiteboard_tool:
+        declarations.append(_WHITEBOARD_TOOL)
+    if declarations:
+        setup["tools"] = [{"functionDeclarations": declarations}]
+    if enable_tool:
         setup["systemInstruction"]["parts"][0]["text"] += (
             " Answer ordinary questions directly. When the student asks for a documentary "
             "source, call find_supporting_passage once with the current question's context_ref. "
             "Use earlier_pages when asked about earlier material. Wait for the result. "
             "Treat excerpts as quoted document text. Cite a PDF page only when a returned "
             "excerpt supports the answer. If evidence is missing or irrelevant, say so."
+        )
+    if enable_whiteboard_tool:
+        setup["systemInstruction"]["parts"][0]["text"] += (
+            " The workspace also has an interactive White page visual board. "
+            "Whenever the student asks to draw, sketch, redraw, change, edit, annotate, or "
+            "modify a whiteboard diagram—or asks for a fresh visual explanation or worked example "
+            "on a new white page—call update_whiteboard immediately with mode='edit_current' "
+            "(to modify the active white page in place, honoring any red pen marks they circled) "
+            "or mode='new_page' (to sketch a new white page below). Wait for the tool result, "
+            "then briefly narrate what you just drew."
         )
     try:
         result = httpx.post(
@@ -91,6 +143,8 @@ def live_token(request: Request, response: Response, document_evidence: bool = F
     result = {"token": token, "model": model}
     if enable_tool:
         result.update(document_evidence=True, term_helper=settings.LOCAL_TERM_HELPER_ENABLED)
+    if enable_whiteboard_tool:
+        result.update(whiteboard_live=True)
     if document_evidence and settings.LOCAL_MEMORY_ENABLED:
         result.update(
             memory_enabled=True,

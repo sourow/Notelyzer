@@ -2,11 +2,13 @@
 const endpoint = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
 
 export class LiveSession {
-  constructor(onContent, onClose, onFrame) {
+  constructor(onContent, onClose, onFrame, options = {}) {
     this.onContent = onContent;
     this.onClose = onClose;
     this.onFrame = onFrame;
+    this._requestWhiteboardLive = Boolean(options?.whiteboardLive);
     this.documentEvidence = false;
+    this.whiteboardLive = false;
     this.termHelper = false;
     this.memoryEnabled = false;
     this.memoryUpdateEveryTurns = 5;
@@ -24,12 +26,16 @@ export class LiveSession {
     const timeout = setTimeout(() => this.close("Gemini Live connection timed out."), 20000);
     try {
       await this.context.resume();
-      const tokenPath = this.onFrame ? "/api/voice/live-token?document_evidence=1" : "/api/voice/live-token";
+      const params = [];
+      if (this.onFrame) params.push("document_evidence=1");
+      if (this._requestWhiteboardLive) params.push("whiteboard_live=1");
+      const tokenPath = params.length ? "/api/voice/live-token?" + params.join("&") : "/api/voice/live-token";
       const response = await fetch(tokenPath, { method: "POST", signal });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || "Could not start Gemini Live.");
       signal.throwIfAborted();
       this.documentEvidence = Boolean(this.onFrame) && result.document_evidence === true;
+      this.whiteboardLive = Boolean(this.onFrame) && result.whiteboard_live === true;
       this.termHelper = this.documentEvidence && result.term_helper === true;
       this.memoryEnabled = result.memory_enabled === true;
       if (Number.isInteger(result.memory_update_every_turns) && result.memory_update_every_turns >= 1) {
@@ -58,7 +64,7 @@ export class LiveSession {
             this.close("Gemini Live could not process this session. Check model access.");
             return;
           }
-          if (this.documentEvidence && (msg.toolCall || msg.toolCallCancellation || msg.voiceActivity)) {
+          if ((this.documentEvidence || this.whiteboardLive) && (msg.toolCall || msg.toolCallCancellation || msg.voiceActivity)) {
             this.onFrame(msg);
           }
         };
@@ -74,7 +80,7 @@ export class LiveSession {
   }
 
   sendToolResponse(id, name, output) {
-    if (!this.documentEvidence || !this.connected || this.socket.readyState !== WebSocket.OPEN) return false;
+    if (!(this.documentEvidence || this.whiteboardLive) || !this.connected || this.socket.readyState !== WebSocket.OPEN) return false;
     this.socket.send(JSON.stringify({ toolResponse: {
       functionResponses: [{ id, name, response: { output } }],
     } }));

@@ -87,3 +87,57 @@ export async function deleteDocument(documentId) {
   );
   if (!response.ok) throw new Error(await parseError(response));
 }
+
+/** List saved AI deep-explanation whiteboard pages for an owned document. */
+export async function listWhiteboardPages(documentId) {
+  try {
+    const response = await fetch(
+      `/api/documents/${encodeURIComponent(documentId)}/whiteboard`,
+      { cache: "no-store", credentials: "same-origin" },
+    );
+    if (!response.ok) return [];
+    const body = await response.json();
+    return Array.isArray(body?.pages) ? body.pages : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+/** Generate and persist a new deep-explanation whiteboard page for a mark/selection or continuation. */
+export async function explainDeeply(documentId, payload) {
+  const response = await fetch(
+    `/api/documents/${encodeURIComponent(documentId)}/whiteboard/explain`,
+    {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!response.ok) throw new Error(await parseError(response));
+  return response.json();
+}
+
+/** Edit an existing whiteboard page in place (or restore a prior SVG/notes snapshot). */
+export async function editWhiteboardPage(documentId, pageId, payload) {
+  const response = await fetch(
+    `/api/documents/${encodeURIComponent(documentId)}/whiteboard/${encodeURIComponent(pageId)}`,
+    {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!response.ok) throw new Error(await parseError(response));
+  return response.json();
+}
+
+/** Delete one saved whiteboard page from an owned document. */
+export async function deleteWhiteboardPage(documentId, pageId) {
+  const response = await fetch(
+    `/api/documents/${encodeURIComponent(documentId)}/whiteboard/${encodeURIComponent(pageId)}`,
+    { method: "DELETE", credentials: "same-origin" },
+  );
+  if (!response.ok) throw new Error(await parseError(response));
+}

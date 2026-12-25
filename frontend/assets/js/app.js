@@ -1,13 +1,15 @@
 /** Coordinate uploads, study sessions sidebar, deletion, memory, and restoration with the viewer and tutor. */
 
-import { deleteDocument, getCurrentDocument, getDocument, getDocumentTurns, listDocuments, upload } from "./api.js?v=20261226-memoryfix";
-import { viewer } from "./document-viewer.js?v=20261226-memoryfix";
-import { chat } from "./tutor-chat.js?v=20261226-memoryfix";
-import { watcherDocumentOpened } from "./watcher.js?v=20261226-memoryfix";
-import { closeDocumentSession } from "./voice-controls.js?v=20261226-memoryfix";
-import { memoryClient } from "./memory-client.js?v=20261226-memoryfix";
+import { deleteDocument, getCurrentDocument, getDocument, getDocumentTurns, listDocuments, upload } from "./api.js?v=20261226-livewb";
+import { viewer } from "./document-viewer.js?v=20261226-livewb";
+import { chat } from "./tutor-chat.js?v=20261226-livewb";
+import { watcherDocumentOpened } from "./watcher.js?v=20261226-livewb";
+import { closeDocumentSession } from "./voice-controls.js?v=20261226-livewb";
+import { memoryClient } from "./memory-client.js?v=20261226-livewb";
+import { whiteboard } from "./whiteboard.js?v=20261226-livewb";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
+const wb = typeof whiteboard !== "undefined" ? whiteboard : null;
 const SIDEBAR_STORAGE_KEY = "notelyzer:sidebar-collapsed";
 const COMPACT_SIDEBAR_BP = 960;
 
@@ -290,6 +292,7 @@ function clearWorkspaceUi({ discardMemory = false } = {}) {
   if (discardMemory) memory?.discardDocument?.();
   else memory?.closeDocument?.();
   closeDocumentSession();
+  wb?.clearDocument?.();
   viewer.closeDocument();
   docTitle.textContent = "No document";
   tutorContext.textContent = "";
@@ -543,10 +546,12 @@ async function showDocument(response, version) {
   const docId = response.document_id;
   const memoryPromise = docId ? memory?.openDocument(docId) : Promise.resolve("");
   const turnsPromise = docId ? loadTurns(docId) : Promise.resolve([]);
+  const wbPromise = docId ? wb?.loadDocument?.(docId) : Promise.resolve([]);
   const [, , turns] = await Promise.all([
     viewer.openDocument(response),
     memoryPromise,
     turnsPromise,
+    wbPromise,
   ]);
   if (version !== uploadVersion) return;
   chat.setDocument(response);

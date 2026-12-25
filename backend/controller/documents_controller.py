@@ -12,7 +12,19 @@ from controller.auth_controller import require_user
 from models.memory import MemoryResponse, MemoryUpdateRequest
 from models.passage import PassageRequest, PassageResult
 from models.tutor import TurnExchangeRequest
-from service import document_repository, document_service, memory_service, passage_service
+from models.whiteboard import (
+    WhiteboardEditRequest,
+    WhiteboardExplainRequest,
+    WhiteboardListResponse,
+    WhiteboardPageResponse,
+)
+from service import (
+    document_repository,
+    document_service,
+    memory_service,
+    passage_service,
+    whiteboard_service,
+)
 from service.document_service import (
     DocumentError,
     detect_type,
@@ -242,4 +254,119 @@ def delete_memory(
         document_repository.delete_memory(document_id, user_id=user["id"])
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Document not found") from None
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/api/documents/{document_id}/whiteboard", response_model=WhiteboardListResponse)
+def list_whiteboard_pages(
+    document_id: str,
+    response: Response,
+    user: dict = Depends(require_user),
+):
+    try:
+        pages = whiteboard_service.list_pages(document_id, user_id=user["id"])
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    response.headers["Cache-Control"] = "no-store"
+    return WhiteboardListResponse(pages=pages)
+
+
+@router.post(
+    "/api/documents/{document_id}/whiteboard/explain",
+    response_model=WhiteboardPageResponse,
+    status_code=201,
+)
+async def create_whiteboard_page(
+    document_id: str,
+    req: WhiteboardExplainRequest,
+    request: Request,
+    response: Response,
+    user: dict = Depends(require_user),
+):
+    require_same_origin(request)
+    try:
+        page = await whiteboard_service.generate_whiteboard_page(
+            document_id,
+            source_page=req.source_page,
+            mark_text=req.mark_text,
+            selection=req.selection,
+            question=req.question,
+            crop_base64=req.crop_base64,
+            crop_mime=req.crop_mime,
+            continue_from_page_id=req.continue_from_page_id,
+            user_id=user["id"],
+        )
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    except whiteboard_service.WhiteboardError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+    response.headers["Cache-Control"] = "no-store"
+    return WhiteboardPageResponse(**page)
+
+
+@router.patch(
+    "/api/documents/{document_id}/whiteboard/{page_id}",
+    response_model=WhiteboardPageResponse,
+)
+async def edit_whiteboard_page(
+    document_id: str,
+    page_id: str,
+    req: WhiteboardEditRequest,
+    request: Request,
+    response: Response,
+    user: dict = Depends(require_user),
+):
+    require_same_origin(request)
+    try:
+        page = await whiteboard_service.edit_whiteboard_page(
+            document_id,
+            page_id,
+            instruction=req.instruction,
+            annotated_image_base64=req.annotated_image_base64,
+            annotated_image_mime=req.annotated_image_mime,
+            restore_title=req.restore_title,
+            restore_notes_md=req.restore_notes_md,
+            restore_diagram_svg=req.restore_diagram_svg,
+            user_id=user["id"],
+        )
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Whiteboard page not found") from None
+    except whiteboard_service.WhiteboardError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+    response.headers["Cache-Control"] = "no-store"
+    return WhiteboardPageResponse(**page)
+
+
+@router.get("/api/documents/{document_id}/whiteboard/{page_id}/image")
+def get_whiteboard_image(
+    document_id: str,
+    page_id: str,
+    user: dict = Depends(require_user),
+):
+    try:
+        img = whiteboard_service.get_page_image(document_id, page_id, user_id=user["id"])
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    if img is None:
+        raise HTTPException(status_code=404, detail="Whiteboard image not found")
+    blob, mime = img
+    return Response(content=blob, media_type=mime, headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/api/documents/{document_id}/whiteboard/{page_id}", status_code=204)
+def delete_whiteboard_page(
+    document_id: str,
+    page_id: str,
+    request: Request,
+    user: dict = Depends(require_user),
+):
+    require_same_origin(request)
+    try:
+        deleted = whiteboard_service.delete_page(document_id, page_id, user_id=user["id"])
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Whiteboard page not found")
     return Response(status_code=204, headers={"Cache-Control": "no-store"})

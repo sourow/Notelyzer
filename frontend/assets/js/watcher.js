@@ -2,12 +2,14 @@
  *  Live context includes the composite crop for the exact marked page and any
  *  intersecting PDF text. Scanned pages supply the crop alone. */
 
-import { viewer } from "./document-viewer.js?v=20261226-memoryfix";
-import { chat } from "./tutor-chat.js?v=20261226-memoryfix";
+import { viewer } from "./document-viewer.js?v=20261226-livewb";
+import { chat } from "./tutor-chat.js?v=20261226-livewb";
 
 const inkCanvas = document.getElementById("ink-canvas");
 const inkCtx = inkCanvas.getContext("2d");
+const pillGroup = document.getElementById("ink-pill-group");
 const pill = document.getElementById("ink-pill");
+const deepPill = document.getElementById("ink-deep-pill");
 const toolSelect = document.getElementById("tool-select");
 const toolPen = document.getElementById("tool-pen");
 const toolHighlighter = document.getElementById("tool-highlighter");
@@ -342,16 +344,24 @@ function describeCluster(cluster, pageNum) {
 function showPill(cluster, state) {
   currentCluster = describeCluster(cluster, state.pageNum);
   const rect = state.inkCanvas.getBoundingClientRect();
-  const x = rect.left + ((cluster.bounds.x0 + cluster.bounds.x1) / 2) * rect.width;
+  let x = rect.left + ((cluster.bounds.x0 + cluster.bounds.x1) / 2) * rect.width;
+  const winW = globalThis.window?.innerWidth;
+  if (typeof winW === "number" && winW >= 300) {
+    const margin = pillGroup ? 140 : 75;
+    x = Math.min(winW - margin, Math.max(margin, x));
+  }
   const y = rect.top + cluster.bounds.y0 * rect.height;
-  pill.style.left = `${Math.round(x)}px`;
-  pill.style.top = `${Math.max(8, Math.round(y - 44))}px`;
+  const anchor = pillGroup || pill;
+  anchor.style.left = `${Math.round(x)}px`;
+  anchor.style.top = `${Math.max(8, Math.round(y - 44))}px`;
+  if (pillGroup) pillGroup.hidden = false;
   pill.hidden = false;
   if (pillTimer) clearTimeout(pillTimer);
   pillTimer = setTimeout(hidePill, PILL_HIDE_MS);
 }
 
 function hidePill() {
+  if (pillGroup) pillGroup.hidden = true;
   pill.hidden = true;
   if (pillTimer) {
     clearTimeout(pillTimer);
@@ -359,14 +369,22 @@ function hidePill() {
   }
 }
 
-/** Keep the pill clickable through the click that lands on it. */
+/** Keep the pills clickable through the click that lands on them. */
 pill.addEventListener("mousedown", (e) => e.preventDefault());
+deepPill?.addEventListener("mousedown", (e) => e.preventDefault());
 
 pill.addEventListener("click", () => {
   const cluster = currentCluster;
   hidePill();
   if (!cluster) return;
   chat.ask("Explain this mark", "", cluster);
+});
+
+deepPill?.addEventListener("click", () => {
+  const cluster = currentCluster;
+  hidePill();
+  if (!cluster) return;
+  watcher.onExplainDeeply?.(cluster);
 });
 
 /* ---------- text under a pen mark ---------- */
@@ -542,9 +560,11 @@ export const watcher = {
   get drawing() { return active !== null; },
   onInkStarted: null,
   setTool,
+  hidePill,
   contextSnapshot,
   imageForBounds,
   isSharing: null,
   onMarkChanged: null,
   onUiMarkChange: null,
+  onExplainDeeply: null,
 };

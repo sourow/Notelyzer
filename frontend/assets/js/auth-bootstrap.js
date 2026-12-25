@@ -1,4 +1,4 @@
-import { getCurrentUser, logout } from "./auth.js?v=20261226-memoryfix";
+import { getCurrentUser, logout } from "./auth.js?v=20261226-livewb";
 
 const accountEmail = document.getElementById("account-email");
 const logoutButton = document.getElementById("logout-btn");
@@ -22,7 +22,7 @@ try {
         logoutButton.disabled = false;
       }
     });
-    const workspace = await import("./app.js?v=20261226-memoryfix");
+    const workspace = await import("./app.js?v=20261226-livewb");
     try {
       await workspace.restoreCurrentDocument();
     } catch (_) {

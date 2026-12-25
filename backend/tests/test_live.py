@@ -106,3 +106,41 @@ def test_live_token_advertises_local_memory_when_enabled(monkeypatch):
         "memory_enabled": True,
         "memory_update_every_turns": 5,
     }
+
+
+def test_live_token_declares_whiteboard_tool_when_opted_in_and_enforces_origin(monkeypatch):
+    settings = voice_controller.settings
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "server-only")
+    monkeypatch.setattr(settings, "LOCAL_EVIDENCE_ENABLED", True)
+    monkeypatch.setattr(settings, "LOCAL_TERM_HELPER_ENABLED", False)
+    monkeypatch.setattr(settings, "LOCAL_MEMORY_ENABLED", False)
+
+    # Cross-origin whiteboard_live token minting must be blocked with 403.
+    blocked = client.post(
+        "/api/voice/live-token?whiteboard_live=1",
+        headers={"Origin": "https://other.example", "Sec-Fetch-Site": "same-site"},
+    )
+    assert blocked.status_code == 403
+
+    payloads = []
+
+    def issue(url, *, headers, json, timeout):
+        payloads.append(json)
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"name": "auth_tokens/wb"})
+
+    monkeypatch.setattr(httpx, "post", issue)
+    response = client.post("/api/voice/live-token?document_evidence=1&whiteboard_live=1")
+    assert response.status_code == 200
+    assert response.json() == {
+        "token": "auth_tokens/wb",
+        "model": "models/gemini-3.8-live",
+        "document_evidence": True,
+        "term_helper": False,
+        "whiteboard_live": True,
+    }
+    decls = payloads[0]["bidiGenerateContentSetup"]["tools"][0]["functionDeclarations"]
+    names = [d["name"] for d in decls]
+    assert names == ["find_supporting_passage", "update_whiteboard"]
+    wb_tool = decls[1]
+    assert set(wb_tool["parameters"]["required"]) == {"mode", "instruction"}
+    assert set(wb_tool["parameters"]["properties"]["mode"]["enum"]) == {"edit_current", "new_page"}

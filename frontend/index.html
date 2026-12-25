@@ -8,9 +8,9 @@
   <link rel="stylesheet" href="vendor/pdfjs/pdf_viewer.css" />
   <!-- Vendored KaTeX 0.16.11 for offline-capable math rendering. -->
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="assets/css/style.css?v=20261226-memoryfix" />
+  <link rel="stylesheet" href="assets/css/style.css?v=20261226-livewb" />
   <script defer src="vendor/katex/katex.min.js"></script>
-  <script type="module" src="assets/js/auth-bootstrap.js?v=20261226-memoryfix"></script>
+  <script type="module" src="assets/js/auth-bootstrap.js?v=20261226-livewb"></script>
 </head>
 <body class="app-body">
   <header class="app-topbar toolbar">
@@ -86,6 +86,14 @@
 
     <section class="reader-pane" aria-label="Document reader">
       <div class="reader-toolbar">
+        <div class="tool-group reader-mode-switch" role="tablist" aria-label="Workspace view">
+          <button id="mode-pdf-btn" class="btn btn-sm active" type="button" role="tab" aria-selected="true" aria-controls="workspace">PDF</button>
+          <button id="mode-whiteboard-btn" class="btn btn-sm" type="button" role="tab" aria-selected="false" aria-controls="whiteboard-workspace">
+            <span>White page</span>
+            <span id="whiteboard-count" class="mode-count" hidden>0</span>
+          </button>
+        </div>
+
         <div class="tool-group page-nav" aria-label="Current page">
           <span class="page-nav-prefix">Page</span>
           <span id="page-label" class="page-label" aria-live="polite">&ndash; / &ndash;</span>
@@ -156,6 +164,22 @@
           </div>
         </div>
       </div>
+
+      <div id="whiteboard-workspace" class="whiteboard-workspace" aria-label="AI whiteboard explanations" hidden>
+        <div id="whiteboard-empty" class="whiteboard-empty">
+          <span class="badge badge-accent">Visual Whiteboard</span>
+          <h2>Deep visual explanations</h2>
+          <p>
+            Circle or highlight any section on the PDF and tap <strong>Explain deeply</strong>.
+            Notelyzer sketches a labeled whiteboard diagram and step-by-step math sheet here,
+            and stacks a new page below whenever you want to go deeper.
+          </p>
+          <div class="reader-empty-actions">
+            <button id="whiteboard-back-pdf-btn" class="btn primary" type="button">Return to PDF</button>
+          </div>
+        </div>
+        <div id="whiteboard-stack" class="whiteboard-stack"></div>
+      </div>
     </section>
 
     <aside id="tutor-panel" class="tutor-panel" aria-label="AI Tutor">
@@ -209,6 +233,7 @@
         <span id="evidence-preview-text" class="evidence-preview-text"></span>
         <div class="evidence-preview-actions">
           <button id="evidence-explain-btn" class="btn btn-sm" type="button">Explain</button>
+          <button id="evidence-deep-btn" class="btn btn-sm primary" type="button">Explain deeply</button>
           <button id="evidence-clear-btn" class="btn btn-sm btn-ghost" type="button" aria-label="Clear selection">Clear</button>
         </div>
       </div>
@@ -231,9 +256,14 @@
   <button id="selection-pill" class="selection-pill" type="button" hidden>
     Explain selection
   </button>
-  <button id="ink-pill" class="selection-pill" type="button" hidden>
-    Explain mark
-  </button>
+  <div id="ink-pill-group" class="ink-pill-group" hidden>
+    <button id="ink-pill" class="selection-pill" type="button" hidden>
+      Explain mark
+    </button>
+    <button id="ink-deep-pill" class="selection-pill selection-pill-deep" type="button">
+      Explain deeply
+    </button>
+  </div>
 
   <!-- Delete document confirmation modal (DELETE /api/documents/{id}) -->
   <div id="delete-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" hidden>

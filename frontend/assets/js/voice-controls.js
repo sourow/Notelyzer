@@ -1,12 +1,14 @@
-import { LiveSession } from "./live-session.js?v=20261226-memoryfix";
-import { viewer } from "./document-viewer.js?v=20261226-memoryfix";
-import { watcher } from "./watcher.js?v=20261226-memoryfix";
-import { chat } from "./tutor-chat.js?v=20261226-memoryfix";
-import { EvidenceSession } from "./evidence-session.js?v=20261226-memoryfix";
-import { memoryClient } from "./memory-client.js?v=20261226-memoryfix";
-import { saveDocumentExchange } from "./api.js?v=20261226-memoryfix";
+import { LiveSession } from "./live-session.js?v=20261226-livewb";
+import { viewer } from "./document-viewer.js?v=20261226-livewb";
+import { watcher } from "./watcher.js?v=20261226-livewb";
+import { chat } from "./tutor-chat.js?v=20261226-livewb";
+import { EvidenceSession } from "./evidence-session.js?v=20261226-livewb";
+import { memoryClient } from "./memory-client.js?v=20261226-livewb";
+import { saveDocumentExchange } from "./api.js?v=20261226-livewb";
+import { whiteboard } from "./whiteboard.js?v=20261226-livewb";
 
 const memory = typeof memoryClient !== "undefined" ? memoryClient : null;
+const wb = typeof whiteboard !== "undefined" ? whiteboard : null;
 chat.onExchangeComplete = (userText, assistantText, page) => {
   memory?.recordExchange(userText, assistantText, page);
   if (viewer.documentId && typeof saveDocumentExchange === "function") {
@@ -21,6 +23,7 @@ const capabilityChips = document.getElementById("capability-chips");
 const evidencePreview = document.getElementById("evidence-preview");
 const evidencePreviewText = document.getElementById("evidence-preview-text");
 const evidenceExplainBtn = document.getElementById("evidence-explain-btn");
+const evidenceDeepBtn = document.getElementById("evidence-deep-btn");
 const evidenceClearBtn = document.getElementById("evidence-clear-btn");
 const connectionPill = document.getElementById("call-connection");
 const connectionLabel = document.getElementById("call-connection-label");
@@ -65,6 +68,7 @@ function renderCapabilities(call) {
   if (!capabilityChips?.replaceChildren) return;
   const labels = [];
   if (call?.documentEvidence) labels.push("Evidence");
+  if (call?.whiteboardLive) labels.push("Live board");
   if (call?.termHelper) labels.push("Term helper");
   if (call?.memoryEnabled) labels.push("Memory");
   if (!labels.length) {
@@ -215,6 +219,38 @@ evidenceExplainBtn?.addEventListener("click", () => {
   else if (selection) void chat.ask("Explain this selection", selection);
 });
 
+evidenceDeepBtn?.addEventListener("pointerdown", event => event.preventDefault());
+evidenceDeepBtn?.addEventListener("click", () => {
+  const snapshot = watcher.contextSnapshot?.() || {};
+  const selection = snapshot.selection || "";
+  const mark = snapshot.mark && markKey(snapshot.mark) !== dismissedMarkKey ? snapshot.mark : null;
+  if (!mark && !selection) return;
+  void wb?.explainDeeply?.({
+    sourcePage: mark?.page || viewer.currentPage || 1,
+    mark,
+    selection,
+  });
+});
+
+watcher.onExplainDeeply = cluster => {
+  if (!cluster) return;
+  void wb?.explainDeeply?.({
+    sourcePage: cluster.page || viewer.currentPage || 1,
+    mark: cluster,
+    selection: viewer.getSelection?.() || "",
+  });
+};
+
+if (wb) {
+  wb.onContextChange = (summaryText, imagePart) => {
+    if (!session?.connected) return;
+    const parts = [];
+    if (summaryText) parts.push({ text: summaryText });
+    if (imagePart) parts.push(imagePart);
+    if (parts.length) session.sendParts(parts, false);
+  };
+}
+
 evidenceClearBtn?.addEventListener("click", () => {
   const snapshot = watcher.contextSnapshot?.() || {};
   if (snapshot.selection) {
@@ -264,6 +300,24 @@ function getSession(questionStart = false) {
   connecting = true;
   setStatusDot("connecting");
   status.textContent = "Connecting to Gemini…";
+  const cancelledToolIds = new Set();
+  const handleWhiteboardToolCall = async (call, fc) => {
+    if (session !== call) return;
+    status.textContent = "Drawing live changes on White page…";
+    let output;
+    try {
+      output = wb?.handleLiveToolCall
+        ? await wb.handleLiveToolCall(fc.args || {})
+        : { status: "unavailable", message: "Whiteboard is unavailable." };
+    } catch (err) {
+      output = { status: "error", message: err?.message || "Could not update whiteboard." };
+    }
+    if (session !== call || cancelledToolIds.has(fc.id)) return;
+    call.sendToolResponse(fc.id, "update_whiteboard", output);
+    status.textContent = micListening
+      ? "Listening · select text or mark the page and ask"
+      : "Connected · microphone off";
+  };
   const call = new LiveSession(content => {
     if (session !== call) return;
     if (evidence) evidence.receive(content, chat.receive);
@@ -288,7 +342,23 @@ function getSession(questionStart = false) {
       setStatusDot("error");
       emitError(reason);
     }
-  }, msg => { if (session === call) evidence?.frame(msg); });
+  }, msg => {
+    if (session !== call) return;
+    if (Array.isArray(msg.toolCallCancellation?.ids)) {
+      for (const id of msg.toolCallCancellation.ids) cancelledToolIds.add(id);
+    }
+    const calls = msg.toolCall?.functionCalls;
+    if (Array.isArray(calls) && calls.length) {
+      const wbCalls = calls.filter(fc => fc?.name === "update_whiteboard");
+      const otherCalls = calls.filter(fc => fc?.name !== "update_whiteboard");
+      for (const fc of wbCalls) void handleWhiteboardToolCall(call, fc);
+      if (otherCalls.length) {
+        evidence?.frame({ ...msg, toolCall: { ...msg.toolCall, functionCalls: otherCalls } });
+      }
+      return;
+    }
+    evidence?.frame(msg);
+  }, { whiteboardLive: true });
   session = call;
   call.ready = call.ready.then(() => {
     if (session !== call) return;
@@ -301,7 +371,14 @@ function getSession(questionStart = false) {
       }));
     }
     renderCapabilities(call);
-    if (!questionStart) sharePage();
+    if (!questionStart) {
+      sharePage();
+      if (wb?.viewMode === "whiteboard" && wb.pages?.length && wb.getLiveContextParts) {
+        void wb.getLiveContextParts().then(parts => {
+          if (session === call && call.connected && parts.length) call.sendParts(parts, false);
+        });
+      }
+    }
     updateConnection();
     status.textContent = micRequested ? "Opening microphone…" : "Connected · microphone off";
   }).catch(error => {
@@ -364,6 +441,10 @@ chat.sendQuestion = async (question, selection, mark) => {
     if (flushPendingPage) clearPendingPageShare();
     const parts = syncPage ? pageParts(selection, mark, target) : target;
     if (!syncPage && selection) parts.push({ text: "Selected passage: " + selection });
+    if (wb?.viewMode === "whiteboard" && wb.pages?.length && wb.getLiveContextParts) {
+      const wbParts = await wb.getLiveContextParts();
+      if (wbParts.length) parts.push(...wbParts);
+    }
     const ref = evidence?.typed(question, frozenContext);
     if (ref) parts.push({ text: "Workspace context_ref: " + ref +
       ". If citing a tool result, identify its PDF page number." });

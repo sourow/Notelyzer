@@ -184,3 +184,53 @@ test("voice-controls debounces scroll sync by 450ms, flushes atomically on fast 
   assert.equal(sentParts.length, 4);
   assert.ok(sentParts[3].parts.some(p => p.inlineData?.data === "page-2"));
 });
+
+test("LiveSession with whiteboardLive opts into whiteboard_live=1 and handles tool responses even when documentEvidence is off", async () => {
+  const sent = [], requested = [], frames = [];
+  let socket;
+  class Socket {
+    static OPEN = 1;
+    readyState = Socket.OPEN;
+    constructor() {
+      socket = this;
+      queueMicrotask(() => this.onopen());
+    }
+    send(data) {
+      const msg = JSON.parse(data);
+      sent.push(msg);
+      if (msg.setup) queueMicrotask(() => this.emit({ setupComplete: {} }));
+    }
+    emit(msg) { this.onmessage({ data: JSON.stringify(msg) }); }
+    close() { this.readyState = 3; }
+  }
+  const context = vm.createContext({
+    AbortController, setTimeout, clearTimeout, WebSocket: Socket,
+    AudioContext: class { async resume() {} async close() {} },
+    fetch: async url => {
+      requested.push(url);
+      return {
+        ok: true,
+        json: async () => ({ token: "mock", model: "models/mock", whiteboard_live: true }),
+      };
+    },
+  });
+  const Session = vm.runInContext(
+    source("live-session.js").replace("export class", "class")
+      .replace("import.meta.url", '"http://localhost/live-session.js"') + "\nLiveSession",
+    context,
+  );
+  const session = new Session(() => {}, () => {}, msg => frames.push(msg), { whiteboardLive: true });
+  await session.ready;
+  assert.deepEqual(requested, ["/api/voice/live-token?document_evidence=1&whiteboard_live=1"]);
+  assert.equal(session.documentEvidence, false);
+  assert.equal(session.whiteboardLive, true);
+  socket.emit({
+    toolCall: { functionCalls: [{ name: "update_whiteboard", id: "wb1", args: { mode: "edit_current", instruction: "Redraw" } }] },
+  });
+  assert.equal(frames.length, 1);
+  assert.equal(session.sendToolResponse("wb1", "update_whiteboard", { status: "updated" }), true);
+  assert.deepEqual(sent[1], {
+    toolResponse: { functionResponses: [{ id: "wb1", name: "update_whiteboard", response: { output: { status: "updated" } } }] },
+  });
+  session.close();
+});
