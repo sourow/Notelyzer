@@ -217,3 +217,51 @@ test("login honors a safe relative next parameter and rejects external redirects
   await unsafe.nodes.get("login-form").listeners.submit({ preventDefault() {} });
   assert.deepEqual(unsafe.locations, ["/"]);
 });
+
+test("auth tabs show Sign in by default and swap to Register panel when tapped", () => {
+  const ids = [
+    "login-form", "register-form", "login-email", "login-password",
+    "register-email", "register-password", "auth-error",
+    "auth-heading", "auth-intro", "auth-tab-login", "auth-tab-register",
+    "login-panel", "register-panel",
+  ];
+  const nodes = elements(ids);
+  for (const node of nodes.values()) {
+    node.classes = new Set();
+    node.attrs = {};
+    node.classList = {
+      toggle(name, on) { if (on) node.classes.add(name); else node.classes.delete(name); },
+    };
+    node.setAttribute = (k, v) => { node.attrs[k] = String(v); };
+    node.focus = () => { node.focused = true; };
+  }
+  nodes.get("login-panel").hidden = false;
+  nodes.get("register-panel").hidden = true;
+  nodes.get("auth-error").textContent = "Prior error";
+
+  const sandbox = vm.createContext({
+    URLSearchParams,
+    document: { getElementById: id => nodes.get(id) || null },
+    window: { location: { search: "", replace() {} } },
+    getCurrentUser: async () => null,
+    login: async () => null,
+    register: async () => null,
+  });
+  vm.runInContext(source("login.js"), sandbox);
+
+  // Tap Register -> replaces Sign in panel with Register panel and clears error.
+  nodes.get("auth-tab-register").listeners.click();
+  assert.equal(nodes.get("login-panel").hidden, true);
+  assert.equal(nodes.get("register-panel").hidden, false);
+  assert.equal(nodes.get("auth-tab-register").attrs["aria-selected"], "true");
+  assert.equal(nodes.get("auth-tab-login").attrs["aria-selected"], "false");
+  assert.equal(nodes.get("auth-error").textContent, "");
+  assert.equal(nodes.get("register-email").focused, true);
+
+  // Tap Sign in -> swaps back to Sign in panel.
+  nodes.get("auth-tab-login").listeners.click();
+  assert.equal(nodes.get("login-panel").hidden, false);
+  assert.equal(nodes.get("register-panel").hidden, true);
+  assert.equal(nodes.get("auth-tab-login").attrs["aria-selected"], "true");
+  assert.equal(nodes.get("login-email").focused, true);
+});

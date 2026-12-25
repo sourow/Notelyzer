@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Notelyzer — Sign in</title>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261225-editorial" />
-  <script type="module" src="assets/js/login.js?v=20261225-editorial"></script>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261225-auth-tabs" />
+  <script type="module" src="assets/js/login.js?v=20261225-auth-tabs"></script>
 </head>
 <body class="auth-page">
   <header class="site-header">
@@ -34,30 +34,33 @@
     </section>
 
     <section class="auth-card" aria-label="Account access">
-      <h2>Welcome back</h2>
-      <p class="auth-intro">Log in or create a local account to open your workspace.</p>
+      <div class="auth-tabs" role="tablist" aria-label="Sign in or register">
+        <button id="auth-tab-login" class="auth-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="login-panel">Sign in</button>
+        <button id="auth-tab-register" class="auth-tab" type="button" role="tab" aria-selected="false" aria-controls="register-panel">Register</button>
+      </div>
+
+      <h2 id="auth-heading">Welcome back</h2>
+      <p id="auth-intro" class="auth-intro">Sign in to open your study workspace.</p>
       <p id="auth-error" class="auth-form-error" role="alert"></p>
 
       <div class="auth-forms">
-        <section aria-labelledby="login-heading">
-          <h3 id="login-heading">Log in</h3>
+        <section id="login-panel" role="tabpanel" aria-labelledby="auth-tab-login">
           <form id="login-form">
             <label for="login-email">Email</label>
             <input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
             <label for="login-password">Password</label>
-            <input id="login-password" name="password" type="password" autocomplete="current-password" required />
-            <button class="btn primary" type="submit">Log in</button>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+            <button class="btn primary" type="submit">Sign in</button>
           </form>
         </section>
 
-        <section class="auth-form-divider" aria-labelledby="register-heading">
-          <h3 id="register-heading">Create account</h3>
+        <section id="register-panel" role="tabpanel" aria-labelledby="auth-tab-register" hidden>
           <form id="register-form">
             <label for="register-email">Email</label>
             <input id="register-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
             <label for="register-password">Password <span class="auth-password-hint">(8+ characters)</span></label>
-            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" required />
-            <button class="btn" type="submit">Create account</button>
+            <input id="register-password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required />
+            <button class="btn primary" type="submit">Create account</button>
           </form>
         </section>
       </div>
